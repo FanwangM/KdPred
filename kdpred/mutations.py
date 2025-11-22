@@ -17,9 +17,10 @@ class MutationGenerator:
         ----------
         protein_sequences : List[str]
             List of protein sequences, one per chain.
+
         """
         self.protein_sequences = [seq.upper() for seq in protein_sequences]
-        self.num_chains = len(protein_sequences)
+        self.num_residues = len(protein_sequences)
 
     def apply_mutation(self, mutation_str: str) -> List[str]:
         """Apply a single mutation to create a mutated sequence.
