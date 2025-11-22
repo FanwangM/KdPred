@@ -1,5 +1,6 @@
 """Efficient mutation sequence generation module."""
 
+import itertools as it
 from pathlib import Path
 from typing import List, Dict, Tuple, Optional
 
@@ -174,8 +175,7 @@ class MutationGenerator:
                         ])
 
                     # Generate all combinations
-                    import itertools
-                    for combo in itertools.product(*expanded_sats):
+                    for combo in it.product(*expanded_sats):
                         result_mutations = list(mutations)
                         for idx, sat_idx in enumerate(saturation_indices):
                             result_mutations[sat_idx] = combo[idx]
