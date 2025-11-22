@@ -1,6 +1,7 @@
 """Efficient mutation sequence generation module."""
 
 import itertools as it
+from copy import deepcopy
 from pathlib import Path
 from typing import List, Dict, Tuple, Optional
 
@@ -21,6 +22,7 @@ class MutationGenerator:
         """
         self.protein_sequences = [seq.upper() for seq in protein_sequences]
         self.num_residues = len(protein_sequences)
+        self.mutated_sequences = deepcopy(self.protein_sequences)
 
     def apply_mutation(self, mutation_str: str) -> List[str]:
         """Apply a single mutation to create a mutated sequence.
@@ -38,16 +40,13 @@ class MutationGenerator:
         chain, wildtype, position, mutant = parse_mutation(mutation_str)
         chain_idx = get_chain_index(chain)
 
-        # Create a copy of sequences
-        mutated_sequences = list(self.protein_sequences)
-
         # Apply mutation (0-indexed position)
-        seq = mutated_sequences[chain_idx]
-        mutated_sequences[chain_idx] = (
+        seq = self.mutated_sequences[chain_idx]
+        self.mutated_sequences[chain_idx] = (
             seq[:position - 1] + mutant + seq[position:]
         )
 
-        return mutated_sequences
+        return self.mutated_sequences
 
     def apply_mutations(self, mutation_strings: List[str]) -> List[str]:
         """Apply multiple mutations to create a mutated sequence.
@@ -79,7 +78,7 @@ class MutationGenerator:
             mutations_by_chain[chain_idx].sort(reverse=True)
 
         # Create mutated sequences
-        mutated_sequences = list(self.protein_sequences)
+        mutated_sequences = deepcopy(self.protein_sequences)
 
         # Apply mutations chain by chain
         for chain_idx, mutations in mutations_by_chain.items():
@@ -254,4 +253,3 @@ class MutationGenerator:
             fasta_paths.append(fasta_path)
 
         return fasta_paths
-
