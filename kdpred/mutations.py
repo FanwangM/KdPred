@@ -21,8 +21,28 @@ class MutationGenerator:
 
         """
         self.protein_sequences = [seq.upper() for seq in protein_sequences]
-        self.num_residues = len(protein_sequences)
-        self.mutated_sequences = deepcopy(self.protein_sequences)
+        self.num_chains = len(protein_sequences)
+
+    def _apply_mutation_to_sequence(
+        self, sequence: str, position: int, mutant: str
+    ) -> str:
+        """Apply a single mutation to a sequence string.
+
+        Parameters
+        ----------
+        sequence : str
+            Original sequence.
+        position : int
+            1-based position in the sequence.
+        mutant : str
+            Mutant residue.
+
+        Returns
+        -------
+        str
+            Mutated sequence.
+        """
+        return sequence[:position - 1] + mutant + sequence[position:]
 
     def apply_mutation(self, mutation_str: str) -> List[str]:
         """Apply a single mutation to create a mutated sequence.
@@ -37,16 +57,7 @@ class MutationGenerator:
         List[str]
             List of mutated sequences (one per chain).
         """
-        chain, wildtype, position, mutant = parse_mutation(mutation_str)
-        chain_idx = get_chain_index(chain)
-
-        # Apply mutation (0-indexed position)
-        seq = self.mutated_sequences[chain_idx]
-        self.mutated_sequences[chain_idx] = (
-            seq[:position - 1] + mutant + seq[position:]
-        )
-
-        return self.mutated_sequences
+        return self.apply_mutations([mutation_str])
 
     def apply_mutations(self, mutation_strings: List[str]) -> List[str]:
         """Apply multiple mutations to create a mutated sequence.
@@ -61,6 +72,9 @@ class MutationGenerator:
         List[str]
             List of mutated sequences (one per chain).
         """
+        if not mutation_strings:
+            return deepcopy(self.protein_sequences)
+
         # Group mutations by chain for efficient processing
         mutations_by_chain: Dict[int, List[Tuple[int, str]]] = {}
 
@@ -85,7 +99,7 @@ class MutationGenerator:
             seq = mutated_sequences[chain_idx]
             # Apply from end to start to preserve positions
             for position, mutant in mutations:
-                seq = seq[:position - 1] + mutant + seq[position:]
+                seq = self._apply_mutation_to_sequence(seq, position, mutant)
             mutated_sequences[chain_idx] = seq
 
         return mutated_sequences
@@ -123,6 +137,36 @@ class MutationGenerator:
 
         return fasta_path
 
+    def _expand_single_saturation_mutation(
+        self, mutation_str: str, residue_list: List[str]
+    ) -> List[str]:
+        """Expand a single saturation mutation.
+
+        Parameters
+        ----------
+        mutation_str : str
+            Saturation mutation in format "Chain.Wildtype.Position".
+        residue_list : List[str]
+            List of residues to use for saturation.
+
+        Returns
+        -------
+        List[str]
+            List of expanded mutation strings.
+        """
+        parts = mutation_str.split(".")
+        if len(parts) != 3:
+            raise ValueError(f"Invalid saturation mutation format: {mutation_str}")
+
+        chain, wildtype, position = parts
+        wildtype_upper = wildtype.upper()
+
+        return [
+            f"{chain}.{wildtype}.{position}.{res.upper()}"
+            for res in residue_list
+            if res.upper() != wildtype_upper
+        ]
+
     def expand_saturation_mutations(
         self,
         mutation_strings: List[str],
@@ -154,31 +198,26 @@ class MutationGenerator:
                 mutations = [m.strip() for m in mut_line.split(",")]
 
                 # Find saturation mutations
-                saturation_indices = []
-                for i, mut in enumerate(mutations):
-                    parts = mut.split(".")
-                    if len(parts) == 3:
-                        saturation_indices.append(i)
+                saturation_indices = [
+                    i for i, mut in enumerate(mutations)
+                    if len(mut.split(".")) == 3
+                ]
 
                 if saturation_indices:
-                    # Generate all combinations
-                    saturation_mutations = [mutations[i] for i in saturation_indices]
+                    # Generate all combinations for saturation mutations
                     expanded_sats = []
-
-                    for sat_mut in saturation_mutations:
-                        parts = sat_mut.split(".")
-                        chain, wildtype, position = parts
-                        expanded_sats.append([
-                            f"{chain}.{wildtype}.{position}.{res.upper()}"
-                            for res in residue_list
-                            if res.upper() != wildtype.upper()
-                        ])
+                    for idx in saturation_indices:
+                        expanded_sats.append(
+                            self._expand_single_saturation_mutation(
+                                mutations[idx], residue_list
+                            )
+                        )
 
                     # Generate all combinations
                     for combo in it.product(*expanded_sats):
                         result_mutations = list(mutations)
-                        for idx, sat_idx in enumerate(saturation_indices):
-                            result_mutations[sat_idx] = combo[idx]
+                        for combo_idx, sat_idx in enumerate(saturation_indices):
+                            result_mutations[sat_idx] = combo[combo_idx]
                         expanded_mutations.append(",".join(result_mutations))
                 else:
                     # No saturation mutations, just add as-is
@@ -189,14 +228,9 @@ class MutationGenerator:
 
                 if len(parts) == 3:
                     # Saturation mutation: Chain.Wildtype.Position
-                    chain, wildtype, position = parts
-
-                    # Generate all mutations except wildtype
-                    for residue in residue_list:
-                        if residue.upper() != wildtype.upper():
-                            expanded_mutations.append(
-                                f"{chain}.{wildtype}.{position}.{residue.upper()}"
-                            )
+                    expanded_mutations.extend(
+                        self._expand_single_saturation_mutation(mut_line, residue_list)
+                    )
                 elif len(parts) == 4:
                     # Regular mutation: Chain.Wildtype.Position.Mutant
                     expanded_mutations.append(mut_line)
@@ -239,17 +273,14 @@ class MutationGenerator:
         ensure_directory(output_dir)
 
         for mut_str in expanded_mutations:
-            # Handle comma-separated multiple mutations
-            if "," in mut_str:
-                mutations = [m.strip() for m in mut_str.split(",")]
-                mutated_sequences = self.apply_mutations(mutations)
-                mutation_name = mut_str.replace(",", "_")
-            else:
-                mutations = [mut_str]
-                mutated_sequences = self.apply_mutation(mut_str)
-                mutation_name = mut_str
+            # Parse mutations (handle comma-separated)
+            mutations = [m.strip() for m in mut_str.split(",")]
+            mutated_sequences = self.apply_mutations(mutations)
+            mutation_name = mut_str.replace(",", "_")
 
-            fasta_path = self.generate_fasta(mutation_name, mutated_sequences, output_dir)
+            fasta_path = self.generate_fasta(
+                mutation_name, mutated_sequences, output_dir
+            )
             fasta_paths.append(fasta_path)
 
         return fasta_paths
