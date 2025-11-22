@@ -2,7 +2,7 @@
 
 import os
 from pathlib import Path
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Union
 
 
 # Standard 20 amino acids
@@ -167,12 +167,12 @@ def validate_mutations(
     return len(errors) == 0, errors
 
 
-def ensure_directory(path: str) -> Path:
+def ensure_directory(path: Union[str, Path]) -> Path:
     """Ensure a directory exists, creating it if necessary.
 
     Parameters
     ----------
-    path : str
+    path : Union[str, Path]
         Directory path.
 
     Returns

@@ -6,10 +6,10 @@ import sys
 from pathlib import Path
 from typing import List
 
-from .mutations import MutationGenerator
-from .structure import ColabFoldPredictor
-from .kd_prediction import ProdigyPredictor
-from .utils import (
+from kdpred.mutations import MutationGenerator
+from kdpred.structure import ColabFoldPredictor
+from kdpred.kd_prediction import ProdigyPredictor
+from kdpred.utils import (
     read_lines,
     validate_mutations,
     ensure_directory

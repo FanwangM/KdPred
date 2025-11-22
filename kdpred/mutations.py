@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import List, Dict, Tuple, Optional
 
-from .utils import parse_mutation, get_chain_index, ensure_directory
+from kdpred.utils import parse_mutation, get_chain_index, ensure_directory
 
 
 class MutationGenerator:
