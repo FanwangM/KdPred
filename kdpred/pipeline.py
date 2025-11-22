@@ -1,10 +1,12 @@
-import os
-import sys
-import subprocess
-from pathlib import Path
 import itertools
+import os
 import statistics
+import subprocess
+import sys
+from pathlib import Path
+
 import pandas as pd
+
 
 def checkName(command):
     commandLength = len(command)
@@ -12,10 +14,11 @@ def checkName(command):
         print("ERROR: expected 1 argument (run name); got " + str(commandLength - 1) + " instead.")
         return False
     elif command[1] in (item.name for item in Path(os.getcwd()).iterdir()):
-        print("ERROR: run name \"" + command[1] + "\" already exists.")
+        print('ERROR: run name "' + command[1] + '" already exists.')
         return False
     else:
         return True
+
 
 def readFile(filepath):
     file = open(filepath, "r")
@@ -24,19 +27,43 @@ def readFile(filepath):
     finalList = [item.replace("\n", "") for item in rawList]
     return finalList
 
+
 def checkLetter(letter):
-    residueList = {"A", "C", "D", "E", "F", "G", "H", "I", "K", "L", "M", "N", "P", "Q", "R", "S", "T", "V", "W", "Y"}
+    residueList = {
+        "A",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
+        "I",
+        "K",
+        "L",
+        "M",
+        "N",
+        "P",
+        "Q",
+        "R",
+        "S",
+        "T",
+        "V",
+        "W",
+        "Y",
+    }
     return letter in residueList
+
 
 def checkMutationList(mutationList, proteinList):
     for i in mutationList:
         print("Checking mutation " + i)
-        mutation = i.split(",")       
+        mutation = i.split(",")
         for j in mutation:
             j = j.split(".")
             if not checkMutation(j, proteinList):
                 return False
     return True
+
 
 def checkMutation(mutation, proteinList):
     if len(mutation) != 3 and len(mutation) != 4:
@@ -56,28 +83,48 @@ def checkMutation(mutation, proteinList):
                 else:
                     mutationPosition = int(mutationPosition)
                     if mutationPosition > len(proteinList[ord(chain) - 65]):
-                        print("ERROR: " + str(mutationPosition) + " exceeds the length of chain " + chain + ".")
+                        print(
+                            "ERROR: "
+                            + str(mutationPosition)
+                            + " exceeds the length of chain "
+                            + chain
+                            + "."
+                        )
                     else:
-                        wildtypeResidueFromProtein = proteinList[ord(chain) - 65][mutationPosition-1]
+                        wildtypeResidueFromProtein = proteinList[ord(chain) - 65][
+                            mutationPosition - 1
+                        ]
                         if wildtypeResidue != wildtypeResidueFromProtein:
-                            print("ERROR: expected wildtype residue " + wildtypeResidueFromProtein +\
-                                "; got " + wildtypeResidue + " instead.")
+                            print(
+                                "ERROR: expected wildtype residue "
+                                + wildtypeResidueFromProtein
+                                + "; got "
+                                + wildtypeResidue
+                                + " instead."
+                            )
                         else:
                             if len(mutation) == 4:
                                 mutationResidue = mutation[3]
                                 if not checkLetter(mutationResidue):
-                                    print("ERROR: " + mutationResidue + " is not a valid mutant residue.")
+                                    print(
+                                        "ERROR: "
+                                        + mutationResidue
+                                        + " is not a valid mutant residue."
+                                    )
                                 elif mutationResidue == wildtypeResidue:
-                                    print("ERROR: mutant residue is the same as the wildtype residue.")
+                                    print(
+                                        "ERROR: mutant residue is the same as the wildtype residue."
+                                    )
                                 else:
                                     return True
                             else:
                                 return True
 
+
 def saturateList(mutationList, residueList):
-    
+
     saturatedMutationList = []
-    
+
     for i in mutationList:
         i = i.split(",")
         saturationMutations = []
@@ -87,11 +134,14 @@ def saturateList(mutationList, residueList):
             if len(i[j].split(".")) == 3:
                 saturationMutations.append(i[j])
                 saturationMutationsIndex.append(j)
-                
+
         permutations = itertools.product(residueList[0], repeat=len(saturationMutations))
 
         for permutation in permutations:
-            mutations = ",".join(f"{saturationMutations[j]}.{permutation[j]}" for j in range(len(saturationMutations)))
+            mutations = ",".join(
+                f"{saturationMutations[j]}.{permutation[j]}"
+                for j in range(len(saturationMutations))
+            )
             mutations = mutations.split(",")
 
             checkMutations = i
@@ -106,11 +156,12 @@ def saturateList(mutationList, residueList):
                 if k[1] == k[3]:
                     attach = False
                     break
-                
+
             if attach:
                 saturatedMutationList.append(",".join(checkMutations))
-        
+
     return saturatedMutationList
+
 
 def makeDirectory(runName):
     os.mkdir(os.getcwd() + "/" + runName)
@@ -118,11 +169,13 @@ def makeDirectory(runName):
     os.mkdir(os.getcwd() + "/mutations")
     os.mkdir(os.getcwd() + "/alphafold")
 
+
 def generateFasta(mutation, mutantProtein):
     mutantProtein = ":".join(protein.strip() for protein in mutantProtein)
     file = open(os.getcwd() + "/mutations/" + mutation + ".fasta", "w")
     _ = file.write(">" + mutation + "\n" + mutantProtein)
     file.close()
+
 
 def mutateProteinList(mutationList, proteinList):
     for i in mutationList:
@@ -131,15 +184,18 @@ def mutateProteinList(mutationList, proteinList):
         mutantProtein = proteinList.copy()
         for j in mutantion:
             j = j.split(".")
-    
+
             chain = j[0]
             wildtypeResidue = j[1]
             mutationPosition = int(j[2])
             mutationResidue = j[3]
 
-            mutantProtein[ord(chain) - 65] = mutantProtein[ord(chain) - 65][:mutationPosition - 1] +\
-                mutationResidue + mutantProtein[ord(chain) - 65][mutationPosition:]
-            
+            mutantProtein[ord(chain) - 65] = (
+                mutantProtein[ord(chain) - 65][: mutationPosition - 1]
+                + mutationResidue
+                + mutantProtein[ord(chain) - 65][mutationPosition:]
+            )
+
         generateFasta(i, mutantProtein)
 
 
@@ -147,45 +203,81 @@ def alphafold(mutationList):
     print("Finished creating fasta files; now creating alphafold structures.")
     for i in mutationList:
         print("Generating " + i + " pdbs")
-        command = "colabfold_batch " + os.getcwd() + "/mutations/" + i + ".fasta " + os.getcwd() + "/alphafold/" + i
+        command = (
+            "colabfold_batch "
+            + os.getcwd()
+            + "/mutations/"
+            + i
+            + ".fasta "
+            + os.getcwd()
+            + "/alphafold/"
+            + i
+        )
         result = os.system(command)
         if result != 0:
             return False
     return True
 
+
 def prodigy(mutationList, runName):
 
     print("Finished creating alphafold structures; now calculating KD values.")
     kdTable = []
-    kdTable.append(["Mutation", "KD1 (uM)", "KD2 (uM)", "KD3 (uM)", "KD4 (uM)", "KD5 (uM)", "avg KD (uM)", "SD"])
-    
+    kdTable.append(
+        [
+            "Mutation",
+            "KD1 (uM)",
+            "KD2 (uM)",
+            "KD3 (uM)",
+            "KD4 (uM)",
+            "KD5 (uM)",
+            "avg KD (uM)",
+            "SD",
+        ]
+    )
+
     for i in mutationList:
-        pdbs = sorted(list(Path(os.path.expanduser("~") + "/Documents/pipeline/" + runName +  "/alphafold/" + i).rglob("*.pdb")))
+        pdbs = sorted(
+            list(
+                Path(
+                    os.path.expanduser("~") + "/Documents/pipeline/" + runName + "/alphafold/" + i
+                ).rglob("*.pdb")
+            )
+        )
         kdRow = []
         kdRow.append(i)
         for pdb in pdbs:
             os.chdir(os.path.expanduser("~") + "/prodigy/")
-            command = "source venv/bin/activate && cd " + os.path.expanduser("~") +\
-                      "/Documents/pipeline/" + runName + "/alphafold/" + i + " && prodigy " + str(pdb)
+            command = (
+                "source venv/bin/activate && cd "
+                + os.path.expanduser("~")
+                + "/Documents/pipeline/"
+                + runName
+                + "/alphafold/"
+                + i
+                + " && prodigy "
+                + str(pdb)
+            )
             result = subprocess.run(command, shell=True, capture_output=True, text=True)
             if result.stderr != "":
                 print("ERROR: " + result.stderr)
-                return 
+                return
             else:
                 kd = float(result.stdout.split("\n")[12][53:]) * 1000000
                 kdRow.append(kd)
-                
+
         kdRow.append(statistics.mean(kdRow[1:6]))
         kdRow.append(statistics.stdev(kdRow[1:6]))
 
         kdTable.append(kdRow)
-        
+
     os.chdir(os.path.expanduser("~") + "/Documents/pipeline/" + runName)
-    
+
     df = pd.DataFrame(kdTable)
     df.to_excel(runName + ".xlsx", index=False, header=False)
 
     print("Finished calculating KD values; XLSX file generated.")
+
 
 def main():
     if checkName(sys.argv):
@@ -196,7 +288,7 @@ def main():
         residueList = readFile(os.getcwd() + "/input/residues.txt")
 
         if checkMutationList(mutationList, proteinList):
-            
+
             print("Input mutations are valid; now creating fasta files.")
             saturatedMutationList = saturateList(mutationList, residueList)
             makeDirectory(runName)
@@ -204,16 +296,6 @@ def main():
             if alphafold(saturatedMutationList):
                 prodigy(saturatedMutationList, runName)
 
+
 if __name__ == "__main__":
     main()
-
-
-
-
-
-
-
-
-
-
-
