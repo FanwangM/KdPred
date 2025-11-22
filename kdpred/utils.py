@@ -45,6 +45,9 @@ def is_valid_amino_acid(letter: str) -> bool:
 def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str]:
     """Parse a mutation string in format 'Chain.Wildtype.Position.Mutant'.
 
+    This function only parses the format and does not validate the values.
+    Use validate_mutation() for full validation.
+
     Parameters
     ----------
     mutation_str : str
@@ -58,7 +61,7 @@ def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str]:
     Raises
     ------
     ValueError
-        If mutation format is invalid.
+        If mutation format is invalid (wrong number of parts or position not numeric).
     """
     parts = mutation_str.split(".")
     if len(parts) != 4:
@@ -69,25 +72,11 @@ def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str]:
 
     chain, wildtype, position_str, mutant = parts
 
-    # Validate chain (single uppercase letter)
-    if not chain or len(chain) != 1 or not chain.isupper():
-        raise ValueError(f"Invalid chain identifier: {chain}")
-
-    # Validate wildtype and mutant
-    if not is_valid_amino_acid(wildtype):
-        raise ValueError(f"Invalid wildtype residue: {wildtype}")
-    if not is_valid_amino_acid(mutant):
-        raise ValueError(f"Invalid mutant residue: {mutant}")
-
-    # Validate position
+    # Try to convert position to int (format validation only)
     try:
         position = int(position_str)
-        if position < 1:
-            raise ValueError(f"Position must be >= 1, got {position}")
-    except ValueError as e:
-        if "invalid literal" in str(e):
-            raise ValueError(f"Invalid position: {position_str}")
-        raise
+    except ValueError:
+        raise ValueError(f"Invalid position: {position_str}")
 
     return chain, wildtype, position, mutant
 
@@ -109,14 +98,30 @@ def validate_mutation(
     -------
     Tuple[bool, Optional[str]]
         Tuple of (is_valid, error_message). If valid, error_message is None.
+
     """
+    # Parse the mutation format
     try:
         chain, wildtype, position, mutant = parse_mutation(mutation_str)
     except ValueError as e:
         return False, str(e)
 
+    # Validate chain (single uppercase letter)
+    if not chain or len(chain) != 1 or not chain.isupper():
+        return False, f"Invalid chain identifier: {chain}"
+
+    # Validate wildtype and mutant amino acids
+    if not (is_valid_amino_acid(wildtype) and is_valid_amino_acid(mutant)):
+        invalid = wildtype if not is_valid_amino_acid(wildtype) else mutant
+        kind = "wildtype" if not is_valid_amino_acid(wildtype) else "mutant"
+        return False, f"Invalid {kind} residue: {invalid}"
+
+    # Validate position
+    if position <= 1:
+        return False, f"Position must be > 1, got {position}"
+
     # Check chain index
-    chain_idx = ord(chain) - ord('A')
+    chain_idx = get_chain_index(chain)
     if chain_idx < 0 or chain_idx >= len(protein_sequences):
         return False, f"Chain {chain} is out of range (available: A-{chr(ord('A') + len(protein_sequences) - 1)})"
 
@@ -157,6 +162,7 @@ def validate_mutations(
     -------
     Tuple[bool, List[str]]
         Tuple of (all_valid, error_messages).
+
     """
     errors = []
     for mut_str in mutation_strings:
@@ -179,7 +185,9 @@ def ensure_directory(path: Union[str, Path]) -> Path:
     -------
     Path
         Path object for the directory.
+
     """
+
     dir_path = Path(path)
     dir_path.mkdir(parents=True, exist_ok=True)
     return dir_path
@@ -197,6 +205,7 @@ def get_chain_index(chain: str) -> int:
     -------
     int
         Zero-based index.
+
     """
     return ord(chain) - ord('A')
 
