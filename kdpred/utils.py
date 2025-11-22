@@ -1,0 +1,202 @@
+"""Utility functions for validation, file I/O, and common operations."""
+
+import os
+from pathlib import Path
+from typing import List, Tuple, Optional
+
+
+# Standard 20 amino acids
+STANDARD_AMINO_ACIDS = set("ACDEFGHIKLMNPQRSTVWY")
+
+
+def read_lines(filepath: str) -> List[str]:
+    """Read lines from a file and strip whitespace.
+
+    Parameters
+    ----------
+    filepath : str
+        Path to the file to read.
+
+    Returns
+    -------
+    List[str]
+        List of stripped lines.
+    """
+    with open(filepath, "r") as f:
+        return [line.strip() for line in f if line.strip()]
+
+
+def is_valid_amino_acid(letter: str) -> bool:
+    """Check if a letter is a valid amino acid.
+
+    Parameters
+    ----------
+    letter : str
+        Single character to check.
+
+    Returns
+    -------
+    bool
+        True if valid amino acid, False otherwise.
+    """
+    return letter.upper() in STANDARD_AMINO_ACIDS
+
+
+def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str]:
+    """Parse a mutation string in format 'Chain.Wildtype.Position.Mutant'.
+
+    Parameters
+    ----------
+    mutation_str : str
+        Mutation string (e.g., "B.H.68.F").
+
+    Returns
+    -------
+    Tuple[str, str, int, str]
+        Tuple of (chain, wildtype, position, mutant).
+
+    Raises
+    ------
+    ValueError
+        If mutation format is invalid.
+    """
+    parts = mutation_str.split(".")
+    if len(parts) != 4:
+        raise ValueError(
+            f"Invalid mutation format: {mutation_str}. "
+            f"Expected 'Chain.Wildtype.Position.Mutant' (e.g., 'B.H.68.F')"
+        )
+
+    chain, wildtype, position_str, mutant = parts
+
+    # Validate chain (single uppercase letter)
+    if not chain or len(chain) != 1 or not chain.isupper():
+        raise ValueError(f"Invalid chain identifier: {chain}")
+
+    # Validate wildtype and mutant
+    if not is_valid_amino_acid(wildtype):
+        raise ValueError(f"Invalid wildtype residue: {wildtype}")
+    if not is_valid_amino_acid(mutant):
+        raise ValueError(f"Invalid mutant residue: {mutant}")
+
+    # Validate position
+    try:
+        position = int(position_str)
+        if position < 1:
+            raise ValueError(f"Position must be >= 1, got {position}")
+    except ValueError as e:
+        if "invalid literal" in str(e):
+            raise ValueError(f"Invalid position: {position_str}")
+        raise
+
+    return chain, wildtype, position, mutant
+
+
+def validate_mutation(
+    mutation_str: str,
+    protein_sequences: List[str]
+) -> Tuple[bool, Optional[str]]:
+    """Validate a mutation against protein sequences.
+
+    Parameters
+    ----------
+    mutation_str : str
+        Mutation string (e.g., "B.H.68.F").
+    protein_sequences : List[str]
+        List of protein sequences (one per chain).
+
+    Returns
+    -------
+    Tuple[bool, Optional[str]]
+        Tuple of (is_valid, error_message). If valid, error_message is None.
+    """
+    try:
+        chain, wildtype, position, mutant = parse_mutation(mutation_str)
+    except ValueError as e:
+        return False, str(e)
+
+    # Check chain index
+    chain_idx = ord(chain) - ord('A')
+    if chain_idx < 0 or chain_idx >= len(protein_sequences):
+        return False, f"Chain {chain} is out of range (available: A-{chr(ord('A') + len(protein_sequences) - 1)})"
+
+    # Check position
+    sequence = protein_sequences[chain_idx]
+    if position > len(sequence):
+        return False, f"Position {position} exceeds chain {chain} length ({len(sequence)})"
+
+    # Check wildtype matches
+    actual_wildtype = sequence[position - 1]  # 0-indexed
+    if actual_wildtype != wildtype:
+        return False, (
+            f"Wildtype mismatch at position {position} in chain {chain}: "
+            f"expected {actual_wildtype}, got {wildtype}"
+        )
+
+    # Check mutant is different
+    if wildtype == mutant:
+        return False, f"Mutant residue {mutant} is the same as wildtype {wildtype}"
+
+    return True, None
+
+
+def validate_mutations(
+    mutation_strings: List[str],
+    protein_sequences: List[str]
+) -> Tuple[bool, List[str]]:
+    """Validate a list of mutations.
+
+    Parameters
+    ----------
+    mutation_strings : List[str]
+        List of mutation strings.
+    protein_sequences : List[str]
+        List of protein sequences.
+
+    Returns
+    -------
+    Tuple[bool, List[str]]
+        Tuple of (all_valid, error_messages).
+    """
+    errors = []
+    for mut_str in mutation_strings:
+        is_valid, error = validate_mutation(mut_str, protein_sequences)
+        if not is_valid:
+            errors.append(f"{mut_str}: {error}")
+
+    return len(errors) == 0, errors
+
+
+def ensure_directory(path: str) -> Path:
+    """Ensure a directory exists, creating it if necessary.
+
+    Parameters
+    ----------
+    path : str
+        Directory path.
+
+    Returns
+    -------
+    Path
+        Path object for the directory.
+    """
+    dir_path = Path(path)
+    dir_path.mkdir(parents=True, exist_ok=True)
+    return dir_path
+
+
+def get_chain_index(chain: str) -> int:
+    """Convert chain identifier to index (A=0, B=1, etc.).
+
+    Parameters
+    ----------
+    chain : str
+        Chain identifier (single uppercase letter).
+
+    Returns
+    -------
+    int
+        Zero-based index.
+    """
+    return ord(chain) - ord('A')
+
