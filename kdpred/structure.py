@@ -27,28 +27,25 @@ class ColabFoldPredictor:
             Number of recycles for structure prediction, by default 3.
         num_models : int, optional
             Number of models to generate, by default 5.
+
         """
         self.colabfold_command = colabfold_command
         self.num_recycles = num_recycles
         self.num_models = num_models
 
-    def check_colabfold_available(self) -> bool:
-        """Check if ColabFold is available in PATH.
-
-        Returns
-        -------
-        bool
-            True if colabfold_batch is available, False otherwise.
-        """
+        # Check ColabFold availability at init, do fast check without --help output.
         try:
-            result = subprocess.run(
+            subprocess.run(
                 [self.colabfold_command, "--help"],
-                capture_output=True,
-                timeout=10
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=3,
+                check=True
             )
-            return result.returncode == 0
-        except (subprocess.TimeoutExpired, FileNotFoundError):
-            return False
+        except Exception:
+            raise FileNotFoundError(
+                f"ColabFold command '{self.colabfold_command}' not found or not working in current environment."
+            )
 
     def predict_structure(
         self,
@@ -83,7 +80,7 @@ class ColabFoldPredictor:
         ]
 
         logger.info(f"Running ColabFold for {mutation_name}...")
-        logger.debug(f"Command: {' '.join(cmd)}")
+        logger.info(f"Command: {' '.join(cmd)}")
 
         try:
             result = subprocess.run(
@@ -119,11 +116,8 @@ class ColabFoldPredictor:
         -------
         List[bool]
             List of success flags (True/False) for each prediction.
-        """
-        if not self.check_colabfold_available():
-            logger.error(f"ColabFold command '{self.colabfold_command}' not found in PATH")
-            return [False] * len(fasta_paths)
 
+        """
         results = []
         for fasta_path in fasta_paths:
             mutation_name = fasta_path.stem
@@ -146,6 +140,7 @@ class ColabFoldPredictor:
         -------
         List[Path]
             List of paths to PDB files.
+
         """
         mutation_dir = output_dir / mutation_name
         if not mutation_dir.exists():
@@ -153,4 +148,3 @@ class ColabFoldPredictor:
 
         pdb_files = sorted(mutation_dir.rglob("*.pdb"))
         return pdb_files
-
