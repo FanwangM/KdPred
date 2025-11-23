@@ -1,7 +1,8 @@
 """Kd prediction module using Prodigy."""
 
 import subprocess
-import statistics
+import numpy as np
+from collections import OrderedDict
 from pathlib import Path
 from typing import List, Dict, Optional
 import pandas as pd
@@ -56,7 +57,7 @@ class ProdigyPredictor:
             name=pdb_path.name,
             selection=None,
             temp=self.temp,
-        )
+        ) # type: ignore
         logger.info(f"Predicting Kd for {pdb_path.name}...")
 
         prodigy_model.predict(
@@ -82,7 +83,29 @@ class ProdigyPredictor:
         )
         # convert kd_values to list
         kd_values = list(kd_values)
+        kd_values = [float(kd) if kd is not None else float("NaN") for kd in kd_values]
         logger.info(f"Predicted Kd values for {len(kd_values)} PDB structures")
+
+        self.kd_values = kd_values
 
         return kd_values
 
+    def aggregate_kd_values(self, mutation_name: str) -> dict:
+        """Aggregate Kd values and return a dictionary.
+
+        Returns
+        -------
+        float
+            Aggregated Kd value in uM.
+        """
+        # build a dictionary so that we can convert to pandas dataframe in the future
+
+        kd_dict = OrderedDict()
+        kd_dict["Mutation"] = mutation_name
+        for idx, kd in enumerate(self.kd_values):
+            kd_dict[f"Kd{idx + 1} (µM)"] = kd
+
+        kd_dict["avg Kd (µM)"] = np.nanmean(self.kd_values)
+        kd_dict["SD (µM)"] = np.nanstd(self.kd_values)
+
+        return kd_dict
