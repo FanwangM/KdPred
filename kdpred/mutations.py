@@ -44,7 +44,7 @@ class MutationGenerator:
         """
         return sequence[:position - 1] + mutant + sequence[position:]
 
-    def apply_mutations(self, mutation_strings: List[str]) -> List[str]:
+    def apply_mutation(self, mutation_string: List[str]) -> List[str]:
         """Apply multiple mutations to create a mutated sequence.
 
         Parameters
@@ -61,7 +61,7 @@ class MutationGenerator:
         # Group mutations by chain for efficient processing
         mutations_by_chain: Dict[int, List[Tuple[int, str]]] = {}
 
-        for mut_str in mutation_strings:
+        for mut_str in mutation_string:
             chain, wildtype, position, mutant = parse_mutation(mut_str)
             chain_idx = get_chain_index(chain)
 
@@ -89,7 +89,8 @@ class MutationGenerator:
 
     def generate_fasta(
         self,
-        mutation_strings: List[str],
+        mutation_name: str,
+        mutated_sequences: List[str],
         output_dir: Path
     ) -> Path:
         """Generate a FASTA file for mutated sequences.
@@ -98,6 +99,8 @@ class MutationGenerator:
         ----------
         mutation_name : str
             Name/identifier for the mutation.
+        mutated_sequences : List[str]
+            List of mutated sequences.
         output_dir : Path
             Directory to save FASTA file.
 
@@ -108,7 +111,6 @@ class MutationGenerator:
         """
         ensure_directory(output_dir)
 
-        mutated_sequences = self.apply_mutations(mutation_strings)
         # Format sequences with ':' separator for multi-chain
         sequence_str = ":".join(seq.strip() for seq in mutated_sequences)
 
