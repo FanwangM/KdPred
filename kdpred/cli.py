@@ -12,7 +12,8 @@ from kdpred.kd_prediction import ProdigyPredictor
 from kdpred.utils import (
     read_lines,
     validate_mutations,
-    ensure_directory
+    ensure_directory,
+    parse_mutations_file,
 )
 
 
