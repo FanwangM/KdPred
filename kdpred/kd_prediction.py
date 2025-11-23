@@ -109,3 +109,15 @@ class ProdigyPredictor:
         kd_dict["SD (µM)"] = np.nanstd(self.kd_values)
 
         return kd_dict
+
+
+class GaussianProcessPredictor:
+    """Gaussian Process regression model for Kd prediction."""
+
+    def __init__(self):
+        """Initialize Gaussian Process predictor."""
+        pass
+
+    def predict(self, ) -> np.ndarray:
+        """Predict Kd values for a given input."""
+        pass
