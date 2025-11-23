@@ -131,12 +131,6 @@ Mutation format:
         help="Prodigy command (default: prodigy)"
     )
     parser.add_argument(
-        "--prodigy-env",
-        type=str,
-        default=None,
-        help="Path to Prodigy virtual environment (optional)"
-    )
-    parser.add_argument(
         "--num-recycles",
         type=int,
         default=3,
@@ -287,8 +281,7 @@ Mutation format:
         logger.info("=" * 60)
 
         kd_predictor = ProdigyPredictor(
-            prodigy_command=args.prodigy_cmd,
-            prodigy_env_path=args.prodigy_env
+            prodigy_command=args.prodigy_cmd
         )
 
         if not kd_predictor.check_prodigy_available():
