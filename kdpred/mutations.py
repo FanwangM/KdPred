@@ -11,17 +11,17 @@ from kdpred.utils import parse_mutation, get_chain_index, ensure_directory
 class MutationGenerator:
     """Efficient generator for creating mutated protein sequences."""
 
-    def __init__(self, protein_sequences: List[str]):
+    def __init__(self, protein_sequence: List[str]):
         """Initialize with wildtype protein sequences.
 
         Parameters
         ----------
-        protein_sequences : List[str]
+        protein_sequence : List[str]
             List of protein sequences, one per chain.
 
         """
-        self.protein_sequences = [seq.upper() for seq in protein_sequences]
-        self.num_chains = len(protein_sequences)
+        self.protein_sequence = [seq.upper() for seq in protein_sequence]
+        self.num_chains = len(protein_sequence)
 
     def _apply_mutation_to_sequence(
         self, sequence: str, position: int, mutant: str
@@ -44,12 +44,12 @@ class MutationGenerator:
         """
         return sequence[:position - 1] + mutant + sequence[position:]
 
-    def apply_mutation(self, mutation_string: List[str]) -> List[str]:
+    def apply_mutation(self, mutation_string: str) -> List[str]:
         """Apply multiple mutations to create a mutated sequence.
 
         Parameters
         ----------
-        mutation_strings : List[str]
+        mutation_strings : str
             List of mutations in format "Chain.Wildtype.Position.Mutant".
 
         Returns
@@ -61,10 +61,16 @@ class MutationGenerator:
         # Group mutations by chain for efficient processing
         mutations_by_chain: Dict[int, List[Tuple[int, str]]] = {}
 
-        for mut_str in mutation_string:
-            chain, wildtype, position, mutant = parse_mutation(mut_str)
-            chain_idx = get_chain_index(chain)
+        print(f"mutation_string: {mutation_string}")
 
+        if "," in mutation_string:
+            individual_mutations = [m.strip() for m in mutation_string.split(",")]
+        else:
+            individual_mutations = [mutation_string]
+        print(f"individual_mutations: {individual_mutations}")
+        for single_mut in individual_mutations:
+            chain, wildtype, position, mutant = parse_mutation(single_mut)
+            chain_idx = get_chain_index(chain)
             if chain_idx not in mutations_by_chain:
                 mutations_by_chain[chain_idx] = []
             mutations_by_chain[chain_idx].append((position, mutant))
@@ -75,17 +81,17 @@ class MutationGenerator:
             mutations_by_chain[chain_idx].sort(reverse=True)
 
         # Create mutated sequences
-        mutated_sequences = deepcopy(self.protein_sequences)
+        mutated_sequence = deepcopy(self.protein_sequence)
 
         # Apply mutations chain by chain
         for chain_idx, mutations in mutations_by_chain.items():
-            seq = mutated_sequences[chain_idx]
+            seq = mutated_sequence[chain_idx]
             # Apply from end to start to preserve positions
             for position, mutant in mutations:
                 seq = self._apply_mutation_to_sequence(seq, position, mutant)
-            mutated_sequences[chain_idx] = seq
+            mutated_sequence[chain_idx] = seq
 
-        return mutated_sequences
+        return mutated_sequence
 
     def generate_fasta(
         self,
