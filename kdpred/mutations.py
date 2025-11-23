@@ -97,7 +97,7 @@ class MutationGenerator:
         self,
         mutation_name: str,
         mutated_sequences: List[str],
-        output_dir: Path
+        output_dir: Path | str,
     ) -> Path:
         """Generate a FASTA file for mutated sequences.
 
@@ -115,6 +115,7 @@ class MutationGenerator:
         Path
             Path to the generated FASTA file.
         """
+        output_dir = Path(output_dir)
         ensure_directory(output_dir)
 
         # Format sequences with ':' separator for multi-chain
@@ -230,9 +231,9 @@ class MutationGenerator:
 
     def generate_all_fastas(
         self,
+        output_dir: Path | str,
         mutation_list: List[str],
-        output_dir: Path,
-        residue_list: Optional[List[str]] = None
+        residue_list: Optional[List[str]] = None,
     ) -> List[Path]:
         """Generate FASTA files for all mutations.
 
@@ -262,9 +263,8 @@ class MutationGenerator:
         ensure_directory(output_dir)
 
         for mut_str in expanded_mutations:
-            # Parse mutations (handle comma-separated)
-            mutations = [m.strip() for m in mut_str.split(",")]
-            mutated_sequences = self.apply_mutations(mutations)
+            # Apply mutations to generate mutated sequences
+            mutated_sequences = self.apply_mutation(mut_str)
             mutation_name = mut_str.replace(",", "_")
 
             fasta_path = self.generate_fasta(
