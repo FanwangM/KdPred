@@ -64,10 +64,10 @@ def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str]:
         If mutation format is invalid (wrong number of parts or position not numeric).
     """
     parts = mutation_str.split(".")
-    if len(parts) != 4:
+    if len(parts) != 4 or len(parts) != 3:
         raise ValueError(
             f"Invalid mutation format: {mutation_str}. "
-            f"Expected 'Chain.Wildtype.Position.Mutant' (e.g., 'B.H.68.F')"
+            f"Expected 'Chain.Wildtype.Position.Mutant' (e.g., 'B.H.68.F') or 'Chain.Wildtype.Position' (e.g., 'B.H.68')"
         )
 
     chain, wildtype, position_str, mutant = parts
