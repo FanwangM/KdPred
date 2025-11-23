@@ -32,39 +32,6 @@ def setup_logging(verbose: bool = False):
     )
 
 
-def parse_mutations_file(filepath: Path) -> List[str]:
-    """Parse mutations from a file.
-
-    Each line can contain:
-    - Single mutation: "B.H.68.F"
-    - Multiple mutations (comma-separated): "B.H.68.F,A.K.42.R"
-    - Saturation mutation (3 parts): "B.H.68"
-
-    Parameters
-    ----------
-    filepath : Path
-        Path to mutations file.
-
-    Returns
-    -------
-    List[str]
-        List of mutation strings.
-    """
-    lines = read_lines(str(filepath))
-    mutations = []
-
-    for line in lines:
-        # Remove comments
-        if "#" in line:
-            line = line.split("#")[0].strip()
-        if not line:
-            continue
-
-        mutations.append(line)
-
-    return mutations
-
-
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -186,7 +153,7 @@ Mutation format:
 
     # Read input files
     logger.info("Reading input files...")
-    protein_sequences = read_lines(str(protein_path))
+    protein_sequences = read_lines(protein_path)
     mutation_strings = parse_mutations_file(mutations_path)
 
     if not protein_sequences:
