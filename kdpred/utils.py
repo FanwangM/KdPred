@@ -6,7 +6,28 @@ from typing import List, Tuple, Optional, Union
 
 
 # Standard 20 amino acids
-STANDARD_AMINO_ACIDS = set("ACDEFGHIKLMNPQRSTVWY")
+STANDARD_AMINO_ACIDS = [
+    "A",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+    "H",
+    "I",
+    "K",
+    "L",
+    "M",
+    "N",
+    "P",
+    "Q",
+    "R",
+    "S",
+    "T",
+    "V",
+    "W",
+    "Y",
+]
 
 
 def read_lines(filepath: str) -> List[str]:
@@ -42,7 +63,7 @@ def is_valid_amino_acid(letter: str) -> bool:
     return letter.upper() in STANDARD_AMINO_ACIDS
 
 
-def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str]:
+def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str | None]:
     """Parse a mutation string in format 'Chain.Wildtype.Position.Mutant'.
 
     This function only parses the format and does not validate the values.
@@ -64,21 +85,19 @@ def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str]:
         If mutation format is invalid (wrong number of parts or position not numeric).
     """
     parts = mutation_str.split(".")
-    if len(parts) != 4 or len(parts) != 3:
+
+    if len(parts) != 4 and len(parts) != 3:
         raise ValueError(
-            f"Invalid mutation format: {mutation_str}. "
+            f"Invalid mutation format: {mutation_str} with length {len(parts)}."
             f"Expected 'Chain.Wildtype.Position.Mutant' (e.g., 'B.H.68.F') or 'Chain.Wildtype.Position' (e.g., 'B.H.68')"
         )
 
-    chain, wildtype, position_str, mutant = parts
-
-    # Try to convert position to int (format validation only)
-    try:
-        position = int(position_str)
-    except ValueError:
-        raise ValueError(f"Invalid position: {position_str}")
-
-    return chain, wildtype, position, mutant
+    if len(parts) == 3:
+        chain, wildtype, position = parts
+        return chain, wildtype, int(position), None
+    else:
+        chain, wildtype, position, mutant = parts
+        return chain, wildtype, int(position), mutant
 
 
 def validate_mutation(

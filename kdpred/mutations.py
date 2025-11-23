@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import List, Dict, Tuple, Optional
 
 from kdpred.utils import parse_mutation, get_chain_index, ensure_directory
+from kdpred.utils import STANDARD_AMINO_ACIDS
 
 
 class MutationGenerator:
@@ -128,7 +129,9 @@ class MutationGenerator:
         return fasta_path
 
     def _expand_single_saturation_mutation(
-        self, mutation_str: str, residue_list: List[str]
+        self,
+        mutation_str: str,
+        residue_list: List[str] = STANDARD_AMINO_ACIDS,
     ) -> List[str]:
         """Expand a single saturation mutation.
 
@@ -160,7 +163,7 @@ class MutationGenerator:
     def expand_saturation_mutations(
         self,
         mutation_strings: List[str],
-        residue_list: List[str]
+        residue_list: List[str] = STANDARD_AMINO_ACIDS,
     ) -> List[str]:
         """Expand saturation mutations (mutations without mutant specified).
 
