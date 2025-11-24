@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import List, Dict, Optional
 import pandas as pd
 import logging
+import joblib
 from prodigy_prot.modules.prodigy import Prodigy
 from prodigy_prot.modules.parsers import parse_structure
 from joblib import Parallel, delayed
@@ -19,25 +20,27 @@ class ProdigyPredictor:
 
     def __init__(
         self,
-        temp: float = 25.0, distance_cutoff: float = 5.5, acc_threshold: float = 0.05,
+        temperature: float = 25.0,
+        distance_cutoff: float = 5.5,
+        acc_threshold: float = 0.05,
     ):
         """Initialize Prodigy predictor.
 
         Parameters
         ----------
-        temp : float, optional
-            Temperature in Celsius, by default 25.0.
+        temperature : float, optional
+            temperatureerature in Celsius, by default 25.0.
         distance_cutoff : float, optional
             Distance cutoff with default 5.5.
         acc_threshold : float, optional
             Acceptance threshold, by default 0.05.
 
         """
-        self.temp = temp
+        self.temperature = temperature
         self.distance_cutoff = distance_cutoff
         self.acc_threshold = acc_threshold
 
-    def predict_kd_single(self, pdb_path: Path) -> float:
+    def feature_gen_single(self, pdb_path: Path | str) -> dict:
         """Predict Kd for a single PDB structure.
 
         Parameters
@@ -47,27 +50,32 @@ class ProdigyPredictor:
 
         Returns
         -------
-        kd : float
-            Kd value in uM.
+        prodigy_results : dict
+            Dictionary of Prodigy features.
 
         """
+        pdb_path = Path(pdb_path).expanduser().resolve()
         structures, _, _ = parse_structure(pdb_path)
         prodigy_model = Prodigy(
             model=structures[0],
             name=pdb_path.name,
             selection=None,
-            temp=self.temp,
-        ) # type: ignore
+            temp=self.temperature,
+        )  # type: ignore
         logger.info(f"Predicting Kd for {pdb_path.name}...")
 
         prodigy_model.predict(
-            temp=self.temp,
+            temp=self.temperature,
             distance_cutoff=self.distance_cutoff,
             acc_threshold=self.acc_threshold,
         )
-        kd = prodigy_model.kd_val * 1.e6
+        prodigy_results = prodigy_model.as_dict()
+        # convert the unit of kd to µM
+        prodigy_results["kd_val"] = prodigy_model.kd_val * 1.0e6
+        prodigy_results.pop("model", None)
+        prodigy_results.pop("selection", None)
 
-        return kd
+        return prodigy_results
 
     def predict_kd_multiple(self, pdb_paths: List[Path]) -> List[float]:
         """Predict Kd for multiple PDB structures.
@@ -76,14 +84,15 @@ class ProdigyPredictor:
         ----------
         pdb_paths : List[Path]
             List of PDB file paths.
-        """
 
-        kd_values = Parallel(n_jobs=-1)(
-            delayed(self.predict_kd_single)(pdb_path) for pdb_path in pdb_paths
+        """
+        prodigy_results = Parallel(n_jobs=-1)(
+            delayed(self.feature_gen_single)(pdb_path) for pdb_path in pdb_paths
         )
-        # convert kd_values to list
-        kd_values = list(kd_values)
-        kd_values = [float(kd) if kd is not None else float("NaN") for kd in kd_values]
+        kd_values = [
+            float(result["kd_val"]) if result is not None else float("NaN")
+            for result in prodigy_results
+        ]
         logger.info(f"Predicted Kd values for {len(kd_values)} PDB structures")
 
         self.kd_values = kd_values
@@ -114,33 +123,93 @@ class ProdigyPredictor:
 class GaussianProcessPredictor:
     """Gaussian Process regression model for Kd prediction."""
 
-    def __init__(self, wdir: Path):
+    def __init__(
+        self,
+        wdir: Path,
+        multiple_or_single: str = "multiple",
+        temperature: float = 25.0,
+        distance_cutoff: float = 5.5,
+        acc_threshold: float = 0.05,
+    ):
         """Initialize Gaussian Process predictor."""
         self.wdir = Path(wdir).expanduser().resolve()
+        self.temperature = temperature
+        self.distance_cutoff = distance_cutoff
+        self.acc_threshold = acc_threshold
+        # load the GP model
+        self.model = self.load_model(multiple_or_single)
 
-    def predict_kd(self, ) -> np.ndarray:
-        """Predict Kd values for a given input."""
+    def load_model(self, multiple_or_single: str):
+        """Load the Gaussian Process model."""
+        if multiple_or_single == "multiple":
+            model_path = self.wdir / "gp_model_multiple.joblib"
+        else:
+            model_path = self.wdir / "gp_model_single.joblib"
 
-        # predict the Kd values
+        gp_model = joblib.load(model_path)
+        return gp_model
 
-        #
+    def _predict_kd_single_pdb(self, pdb_fpath: Path) -> float:
+        pdb_fpaths = list(self.wdir.glob("*.pdb"))
+        # get the top pdb file
+        pdb_fpaths.sort()
+        top_pdb_fpath = [
+            pdb_fpath for pdb_fpath in pdb_fpaths if "rank_001" in pdb_fpath.name
+        ][0]
+        # prepare features
+        prodigy_pred = ProdigyPredictor(
+            temperature=self.temperature,
+            distance_cutoff=self.distance_cutoff,
+            acc_threshold=self.acc_threshold,
+        )
+        prodigy_features = prodigy_pred.feature_gen_single(pdb_fpath)
+        prodigy_features.pop("kd_val", None)
+        # convert the features to a pandas dataframe
+        df_feat_sub = pd.DataFrame([prodigy_features]).to_numpy()
+        # post-process the features
+        # pca object for single-feature case
+        pca = joblib.load(self.wdir / "pca_model.joblib")
+        feats_pca = pca.transform(df_feat_sub)
+        # perform the inference
+        kd_pred = self.model.predict(feats_pca)
 
-        pass
+        return kd_pred
 
-    def prepare_feat(self, ) -> np.ndarray:
+    def _predict_kd_multiple_pdbs(
+        self,
+        temperature: float = 25.0,
+        distance_cutoff: float = 5.5,
+        acc_threshold: float = 0.05,
+    ) -> np.ndarray:
         """Prepare features for Gaussian Process model."""
         # get all the pdb files in the working directory
         pdb_fpaths = list(self.wdir.glob("*.pdb"))
         # sort the pdb files
         pdb_fpaths.sort()
 
+        df_feats_list = []
         # load the data
+        for pdb_fpath in pdb_fpaths:
+            prodigy_pred = ProdigyPredictor(
+                temperature=self.temperature,
+                distance_cutoff=self.distance_cutoff,
+                acc_threshold=self.acc_threshold,
+            )
+            prodigy_features = prodigy_pred.feature_gen_single(pdb_fpath)
+            prodigy_features.pop("kd_val", None)
+            # convert the features to a pandas dataframe
+            df_feat_sub = pd.DataFrame([prodigy_features])
+            df_feats_list.append(df_feat_sub)
 
-
-        # process the data
-
-        # generate the features
+        # combine the dataframes vertically
+        df_feats = pd.concat(df_feats_list, ignore_index=True)
 
         # post-process the features
+        # pca object for multiple-feature case
+        pca = joblib.load(self.wdir / "pca_model.joblib")
+        feats_pca = pca.transform(df_feats)
 
-        pass
+        # perform the inference
+        kd_pred = self.model.predict(feats_pca)
+
+        return kd_pred
