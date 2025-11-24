@@ -114,9 +114,9 @@ class ProdigyPredictor:
 class GaussianProcessPredictor:
     """Gaussian Process regression model for Kd prediction."""
 
-    def __init__(self):
+    def __init__(self, wdir: Path):
         """Initialize Gaussian Process predictor."""
-        pass
+        self.wdir = Path(wdir).expanduser().resolve()
 
     def predict_kd(self, ) -> np.ndarray:
         """Predict Kd values for a given input."""
@@ -129,7 +129,13 @@ class GaussianProcessPredictor:
 
     def prepare_feat(self, ) -> np.ndarray:
         """Prepare features for Gaussian Process model."""
+        # get all the pdb files in the working directory
+        pdb_fpaths = list(self.wdir.glob("*.pdb"))
+        # sort the pdb files
+        pdb_fpaths.sort()
+
         # load the data
+
 
         # process the data
 
