@@ -17,6 +17,9 @@ logger = logging.getLogger(__name__)
 # load the GP models into memory for efficiency
 GP_SINGLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_single_AF2.pkl")
 GP_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_multiple_AF2.pkl")
+PCA_SINGLE_MODEL = joblib.load(Path(__file__).parent / "pca_single_AF2.joblib")
+PCA_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "pca_multiple_AF2.joblib")
+
 
 class ProdigyPredictor:
     """Wrapper for Prodigy Kd prediction."""
@@ -141,29 +144,34 @@ class GaussianProcessPredictor:
         self.distance_cutoff = distance_cutoff
         self.acc_threshold = acc_threshold
         # load the GP model
-        self.model = self.load_model()
+        self.gp_model, self.pca_model = self.load_model()
 
     def load_model(self):
         """Load the Gaussian Process model."""
         # TODO: add pkl files to the package data
         if self.model_type.lower() == "gp_multiple":
-            model_path = GP_MULTIPLE_MODEL
+            gp_model = GP_MULTIPLE_MODEL
+            pca_model = PCA_MULTIPLE_MODEL
         elif self.model_type.lower() == "gp_single":
-            model_path = GP_SINGLE_MODEL
+            gp_model = GP_SINGLE_MODEL
+            pca_model = PCA_SINGLE_MODEL
         else:
             raise ValueError("model_type must be either 'gp_multiple' or 'gp_single'")
 
-        gp_model = joblib.load(model_path)
-
-        return gp_model
+        return gp_model, pca_model
 
     def _predict_kd_single_pdb(self, pdb_fpath: Path) -> float:
-        pdb_fpaths = list(self.wdir.glob("*.pdb"))
-        # get the top pdb file
-        pdb_fpaths.sort()
-        top_pdb_fpath = [
-            pdb_fpath for pdb_fpath in pdb_fpaths if "rank_001" in pdb_fpath.name
-        ][0]
+        # check if pdb_fpath is a directory or a file
+        pdb_fpath = Path(pdb_fpath).expanduser().resolve()
+        if pdb_fpath.is_dir():
+            # get all the pdb files in the working directory
+            pdb_fpaths = list(pdb_fpath.glob("*.pdb"))
+            # get the top pdb file
+            pdb_fpaths.sort()
+            pdb_fpath = [
+                pdb_fpath for pdb_fpath in pdb_fpaths if "rank_001" in pdb_fpath.name
+            ][0]
+
         # prepare features
         prodigy_pred = ProdigyPredictor(
             temperature=self.temperature,
@@ -176,10 +184,9 @@ class GaussianProcessPredictor:
         df_feat_sub = pd.DataFrame([prodigy_features]).to_numpy()
         # post-process the features
         # pca object for single-feature case
-        pca = joblib.load(self.wdir / "pca_model.joblib")
-        feats_pca = pca.transform(df_feat_sub)
+        feats_pca = self.pca_model.transform(df_feat_sub)
         # perform the inference
-        kd_pred = self.model.predict(feats_pca)
+        kd_pred = self.gp_model.predict(feats_pca)
 
         return kd_pred
 
@@ -214,10 +221,10 @@ class GaussianProcessPredictor:
 
         # post-process the features
         # pca object for multiple-feature case
-        pca = joblib.load(self.wdir / "pca_model.joblib")
-        feats_pca = pca.transform(df_feats)
+
+        feats_pca = self.pca_model.transform(df_feats)
 
         # perform the inference
-        kd_pred = self.model.predict(feats_pca)
+        kd_pred = self.gp_model.predict(feats_pca)
 
         return kd_pred
