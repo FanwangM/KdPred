@@ -38,7 +38,8 @@ def deep_mutational_scanning_pipeline(
     protein_seq_fpath: Path | str,
     mutation_config_fpath: Path | str,
     output_dir: Path | str,
-    residue_list: Optional[List[str]] = STANDARD_AMINO_ACIDS,
+    residue_list: Optional[List[str]] = None,
+    protein_name: str = "",
     colabfold_cmd: str = "colabfold_batch",
     num_recycles: int = 3,
     num_models: int = 5,
@@ -65,7 +66,23 @@ def deep_mutational_scanning_pipeline(
         Number of models for ColabFold, by default 5.
 
     """
+    if residue_list is None:
+        residue_list = STANDARD_AMINO_ACIDS
+
     # step 1: generate mutation sequences
+    protein_seq = read_lines(Path(protein_seq_fpath))
+    mutation_strings = read_lines(Path(mutation_config_fpath))
+    # generate the mutated sequences and save as FASTA files
+    seq_gen = MutationGenerator(protein_sequence=protein_seq, protein_name=protein_name)
+    mutation_list = seq_gen.expand_saturation_mutations(
+        mutation_strings=mutation_strings,
+        residue_list=residue_list,
+    )
+    seq_gen.generate_all_fastas(
+        mutation_list=mutation_list,
+        output_dir=Path(output_dir).resolve(),
+        residue_list=residue_list,
+    )
 
     # step 2: structure prediction with colabfold
 
