@@ -5,10 +5,12 @@ import logging
 import sys
 from pathlib import Path
 from typing import List, Optional
-
+from datetime import datetime
+import numpy as np
+import pandas as pd
 from kdpred.mutations import MutationGenerator
 from kdpred.structure import ColabFoldPredictor
-from kdpred.kd_prediction import ProdigyPredictor
+from kdpred.kd_prediction import GaussianProcessPredictor, ProdigyPredictor
 from kdpred.utils import (
     read_lines,
     validate_mutations,
@@ -41,8 +43,13 @@ def deep_mutational_scanning_pipeline(
     residue_list: Optional[List[str]] = None,
     protein_name: str = "",
     colabfold_cmd: str = "colabfold_batch",
+    job_type: str = "gp",
     num_recycles: int = 3,
     num_models: int = 5,
+    temperature: float = 25.0,
+    distance_cutoff: float = 5.5,
+    acc_threshold: float = 0.05,
+    summary_results_fpath: Optional[Path | str] = None,
 ):
     """Run the deep mutational scanning pipeline.
 
@@ -64,8 +71,12 @@ def deep_mutational_scanning_pipeline(
         Number of recycles for ColabFold, by default 3.
     num_models : int, optional
         Number of models for ColabFold, by default 5.
+    job_type : str, optional
+        Type of Kd prediction model to use, by default "gp". The other option is "prodigy".
 
     """
+    output_dir = Path(output_dir).expanduser().resolve()
+
     if residue_list is None:
         residue_list = STANDARD_AMINO_ACIDS
 
@@ -78,17 +89,106 @@ def deep_mutational_scanning_pipeline(
         mutation_strings=mutation_strings,
         residue_list=residue_list,
     )
-    seq_gen.generate_all_fastas(
+    fasta_paths = seq_gen.generate_all_fastas(
         mutation_list=mutation_list,
-        output_dir=Path(output_dir).resolve(),
+        output_dir=output_dir,
         residue_list=residue_list,
     )
 
-    # step 2: structure prediction with colabfold
+    # step 2: structure prediction with colabfold for each mutant
+    # mutation info
+    # pdb structure location directory
+    # kd_pred_mean, kd_pred_std
 
-    # step 3: Kd prediction with prodigy and ML models
+    df_results = pd.DataFrame(
+        columns=[
+            "mutation",
+            "pdb_file_paths",
+            "kd_mean_prodigy_μM",
+            "kd_std_prodigy_μM",
+            "kd_mean_gp_μM",
+            "kd_std_gp_μM",
+            "AF2_status",
+        ]
+    )
+    for idx, fasta_path in enumerate(fasta_paths):
+        df_results.loc[idx, "mutation"] = fasta_path.stem
 
-    # step 4: final reporting of results and statistical reporting
+        colabfold_predictor = ColabFoldPredictor(
+            colabfold_command=colabfold_cmd,
+            num_recycles=num_recycles,
+            num_models=num_models,
+            mutation_name=fasta_path.stem,
+        )
+        colabfold_status = colabfold_predictor.predict_structure(
+            fasta_path=fasta_path,
+            output_dir=Path(output_dir).resolve(),
+        )
+
+        # if colabfold_status:
+        #     df_results.loc[idx, "AF2_status"] = "Success"
+        # else:
+        #     df_results.loc[idx, "AF2_status"] = "Failed"
+
+        if colabfold_status:
+            df_results.loc[idx, "AF2_status"] = "Success"
+            logging.info("Structure prediction succeeded for %s", fasta_path.stem)
+            pdb_fpaths = colabfold_predictor.get_pdb_files(output_dir=output_dir)
+            # record the location of the pdb files
+            df_results.loc[idx, "pdb_file_paths"] = str(pdb_fpaths[0].parent)
+
+            # step 3: Kd prediction with prodigy and ML models
+            if job_type == "prodigy":
+                prodigy_predictor = ProdigyPredictor(
+                    temperature=temperature,
+                    distance_cutoff=distance_cutoff,
+                    acc_threshold=acc_threshold,
+                )
+                kd_values = prodigy_predictor.predict_kd_multiple(pdb_paths=pdb_fpaths)
+                kd_pred_mean = np.mean(kd_values)
+                kd_pred_std = np.std(kd_values)
+                df_results.loc[idx, "kd_mean_prodigy_μM"] = kd_pred_mean
+                df_results.loc[idx, "kd_std_prodigy_μM"] = kd_pred_std
+
+            elif job_type == "gp":
+                gp_predictor = GaussianProcessPredictor(
+                    wdir=output_dir / fasta_path.stem,
+                    model_type="gp_multiple",
+                    temperature=25.0,
+                    distance_cutoff=5.5,
+                    acc_threshold=0.05,
+                )
+                kd_pred_mean, kd_pred_std = gp_predictor.predict_kd(pdb_fpath=None)
+                df_results.loc[idx, "kd_mean_gp_μM"] = kd_pred_mean
+                df_results.loc[idx, "kd_std_gp_μM"] = kd_pred_std
+            else:
+                raise ValueError(
+                    f"Unknown job type: {job_type}. Supported types are 'prodigy' and 'gp'."
+                )
+
+        # when the structure prediction fails
+        else:
+            df_results.loc[idx, "AF2_status"] = "Failed"
+            df_results.loc[idx, "kd_mean_prodigy_μM"] = np.nan
+            df_results.loc[idx, "kd_std_prodigy_μM"] = np.nan
+            df_results.loc[idx, "kd_mean_gp_μM"] = np.nan
+            df_results.loc[idx, "kd_std_gp_μM"] = np.nan
+            logging.warning("Structure prediction failed for %s", fasta_path.stem)
+            continue
+
+    # step 5: save the summary results
+    if summary_results_fpath is None:
+        summary_results_fpath = (
+            output_dir / f"dms_results_{datetime.now().strftime('%Y%b%d')}.xlsx"
+        )
+
+    df_results.to_csv(
+        Path(summary_results_fpath).expanduser().resolve(),
+        index=False,
+    )
+    logging.info("Summary results saved to %s", summary_results_fpath)
+
+    return df_results
 
 
 def main():
