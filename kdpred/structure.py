@@ -4,6 +4,8 @@ import subprocess
 from pathlib import Path
 from typing import List, Optional
 import logging
+import os
+from joblib import Parallel, delayed
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +71,7 @@ class ColabFoldPredictor:
         bool
             True if prediction succeeded, False otherwise.
         """
-        output_path = output_dir / mutation_name
+        output_path = Path(output_dir).resolve() / mutation_name
 
         cmd = [
             self.colabfold_command,
@@ -118,11 +120,15 @@ class ColabFoldPredictor:
             List of success flags (True/False) for each prediction.
 
         """
-        results = []
-        for fasta_path in fasta_paths:
-            mutation_name = fasta_path.stem
-            success = self.predict_structure(fasta_path, output_dir, mutation_name)
-            results.append(success)
+        # Run structure predictions in parallel using joblib
+        results: List[bool] = Parallel(n_jobs=-1)(
+            delayed(self.predict_structure)(
+            fasta_path,
+            output_dir,
+            fasta_path.stem
+            )
+            for fasta_path in fasta_paths
+        )
 
         return results
 
