@@ -1,5 +1,6 @@
 """Kd prediction module using Prodigy."""
 
+import warnings
 import subprocess
 import numpy as np
 from collections import OrderedDict
@@ -15,10 +16,18 @@ from joblib import Parallel, delayed
 logger = logging.getLogger(__name__)
 
 # load the GP models into memory for efficiency
-GP_SINGLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_single_AF2.pkl")
-GP_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_multiple_AF2.pkl")
-PCA_SINGLE_MODEL = joblib.load(Path(__file__).parent / "pca_single_AF2.pkl")
-PCA_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "pca_multiple_AF2.pkl")
+GP_SINGLE_MODEL = joblib.load(Path(__file__).parent / "models/gp_model_single_AF2.pkl")
+GP_MULTIPLE_MODEL = joblib.load(
+    Path(__file__).parent / "models/gp_model_multiple_AF2.pkl"
+)
+PCA_SINGLE_MODEL = joblib.load(Path(__file__).parent / "models/pca_single_AF2.pkl")
+PCA_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "models/pca_multiple_AF2.pkl")
+SCALER_MULTIPLE_MODEL = joblib.load(
+    Path(__file__).parent / "models/scaler_multiple_AF2.pkl"
+)
+SCALER_SINGLE_MODEL = joblib.load(
+    Path(__file__).parent / "models/scaler_single_AF2.pkl"
+)
 
 
 class ProdigyPredictor:
@@ -144,7 +153,7 @@ class GaussianProcessPredictor:
         self.distance_cutoff = distance_cutoff
         self.acc_threshold = acc_threshold
         # load the GP model
-        self.gp_model, self.pca_model = self.load_model()
+        self.gp_model, self.pca_model, self.scaler_model = self.load_model()
 
     def load_model(self):
         """Load the Gaussian Process model."""
@@ -152,24 +161,50 @@ class GaussianProcessPredictor:
         if self.model_type.lower() == "gp_multiple":
             gp_model = GP_MULTIPLE_MODEL
             pca_model = PCA_MULTIPLE_MODEL
+            scaler_model = SCALER_MULTIPLE_MODEL
         elif self.model_type.lower() == "gp_single":
             gp_model = GP_SINGLE_MODEL
             pca_model = PCA_SINGLE_MODEL
+            scaler_model = SCALER_SINGLE_MODEL
         else:
             raise ValueError("model_type must be either 'gp_multiple' or 'gp_single'")
 
-        return gp_model, pca_model
+        return gp_model, pca_model, scaler_model
 
     def predict_kd(
         self,
         pdb_fpath: Optional[Path] = None,
     ) -> float | np.ndarray:
-        """Predict Kd values for one or many PDBs in a single batch (one mutant type)."""
+        """Predict Kd values for one or many PDBs in a single batch (one mutant type).
 
+        Parameters
+        ----------
+        pdb_fpath : Optional[Path], optional
+            Path to PDB file or directory containing PDB files. If None, all PDB files in
+            the working directory will be used, by default None.
+
+        Returns
+        -------
+        kd: float | np.ndarray
+            Predicted Kd value(s) in µM.
+
+        Notes
+        -----
+        - For 'gp_single' model type, exactly one PDB file is required. If a directory
+          is provided, the function will look for files containing 'rank_001' in their names
+          and use the first one found.
+        - For 'gp_multiple' model type, exactly five PDB files are required; otherwise, it will use
+          the first five PDB files sorted alphabetically.
+
+        """
+        # gather all pdb files in the working directory if pdb_fpath is None
         if pdb_fpath is None:
             pdb_paths = sorted(self.wdir.glob("*.pdb"))
+        # when pdb_fpath is provided, check if it's a file or directory
         else:
             pdb_source = Path(pdb_fpath).expanduser().resolve()
+            # if the provided path is a directory, gather all pdb files in it and get the top 1
+            # based on "rank_001" tag
             if pdb_source.is_dir():
                 pdb_paths = sorted(pdb_source.glob("*.pdb"))
                 rank_001 = [p for p in pdb_paths if "rank_001" in p.name]
@@ -179,8 +214,25 @@ class GaussianProcessPredictor:
             else:
                 pdb_paths = [pdb_source]
 
+        # check the compatibility between number of pdbs and model type
         if not pdb_paths:
             raise FileNotFoundError("No PDB files found for prediction.")
+        if self.model_type == "gp_single" and len(pdb_paths) != 1:
+            warnings.warn(
+                "gp_single model requires exactly one PDB file. Taking the first one only."
+            )
+            pdb_paths = [pdb_paths[0]]
+        if self.model_type == "gp_multiple":
+            if len(pdb_paths) < 5:
+                raise ValueError(
+                    "gp_multiple model requires exactly five PDB files. "
+                    f"Only {len(pdb_paths)} found."
+                )
+            else:
+                warnings.warn(
+                    "gp_multiple model requires exactly five PDB files. Taking the first five only."
+                )
+                pdb_paths = pdb_paths[:5]
 
         prodigy_pred = ProdigyPredictor(
             temperature=self.temperature,
@@ -191,9 +243,14 @@ class GaussianProcessPredictor:
         df_feat_list = []
         for idx, pdb_path in enumerate(pdb_paths):
             feat_dict = prodigy_pred.feature_gen_single(pdb_path)
-            print(f"logkd from prodigy: {np.log10(float(feat_dict['kd_val']))} µM")
+            # print(
+            #     f"logKd from prodigy: {np.log10(float(feat_dict['kd_val'])):.10f} "
+            #     f"{'µM':>3}"
+            # )
             feat_dict.pop("kd_val", None)
             df_features_tmp = pd.DataFrame(feat_dict, index=[0])
+            # make sure the order of columns is correct so that the model can read them properly
+            # this can avoid potential problems of data misalignment and shifting
             df_features_tmp = df_features_tmp[
                 [
                     "ICs",
@@ -215,12 +272,16 @@ class GaussianProcessPredictor:
             df_feat_list.append(df_features_tmp)
 
         df_feats = pd.concat(df_feat_list, axis=1)
-        print(df_feats.head())
+        # print(f"df_feats.head():\n{df_feats.head()}")
+
         # check if df_feats has nan values
         if df_feats.isnull().values.any():
-            print("Feature matrix contains NaN values. Cannot proceed.")
+            raise ValueError("Feature matrix contains NaN values. Cannot proceed.")
+        # scale the features
+        feats = self.scaler_model.transform(df_feats.to_numpy())
+        # perform PCA transformation
+        feats = self.pca_model.transform(feats)
+        # predict Kd using GP model
+        kd_pred = self.gp_model.predict(feats)
 
-        feats_pca = self.pca_model.transform(df_feats.to_numpy())
-        kd_pred = self.gp_model.predict(feats_pca)
-
-        return kd_pred
+        return float(kd_pred[0])
