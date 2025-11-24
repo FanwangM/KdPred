@@ -30,12 +30,12 @@ STANDARD_AMINO_ACIDS = [
 ]
 
 
-def read_lines(filepath: str) -> List[str]:
+def read_lines(filepath: Path) -> List[str]:
     """Read lines from a file and strip whitespace.
 
     Parameters
     ----------
-    filepath : str
+    filepath : Path
         Path to the file to read.
 
     Returns
@@ -43,7 +43,7 @@ def read_lines(filepath: str) -> List[str]:
     List[str]
         List of stripped lines.
     """
-    with open(filepath, "r") as f:
+    with open(filepath, "r", encoding="utf-8") as f:
         return [line.strip() for line in f if line.strip()]
 
 
