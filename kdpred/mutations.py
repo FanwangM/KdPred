@@ -12,17 +12,20 @@ from kdpred.utils import STANDARD_AMINO_ACIDS
 class MutationGenerator:
     """Efficient generator for creating mutated protein sequences."""
 
-    def __init__(self, protein_sequence: List[str]):
+    def __init__(self, protein_sequence: List[str], protein_name: str = ""):
         """Initialize with wildtype protein sequences.
 
         Parameters
         ----------
         protein_sequence : List[str]
             List of protein sequences, one per chain.
+        protein_name : str, optional
+            Name of the protein, by default "".
 
         """
         self.protein_sequence = [seq.upper() for seq in protein_sequence]
         self.num_chains = len(protein_sequence)
+        self.protein_name = protein_name
 
     def _apply_mutation_to_sequence(
         self, sequence: str, position: int, mutant: str
@@ -93,40 +96,6 @@ class MutationGenerator:
             mutated_sequence[chain_idx] = seq
 
         return mutated_sequence
-
-    def generate_fasta(
-        self,
-        mutation_name: str,
-        mutated_sequences: List[str],
-        output_dir: Path | str,
-    ) -> Path:
-        """Generate a FASTA file for mutated sequences.
-
-        Parameters
-        ----------
-        mutation_name : str
-            Name/identifier for the mutation.
-        mutated_sequences : List[str]
-            List of mutated sequences.
-        output_dir : Path
-            Directory to save FASTA file.
-
-        Returns
-        -------
-        Path
-            Path to the generated FASTA file.
-        """
-        output_dir = Path(output_dir)
-        ensure_directory(output_dir)
-
-        # Format sequences with ':' separator for multi-chain
-        sequence_str = ":".join(seq.strip() for seq in mutated_sequences)
-
-        fasta_path = output_dir / f"{mutation_name}.fasta"
-        with open(fasta_path, "w") as f:
-            f.write(f">{mutation_name}\n{sequence_str}\n")
-
-        return fasta_path
 
     def _expand_single_saturation_mutation(
         self,
@@ -232,6 +201,40 @@ class MutationGenerator:
 
         return expanded_mutations
 
+    def generate_fasta(
+        self,
+        mutation_name: str,
+        mutated_sequences: List[str],
+        output_dir: Path | str,
+    ) -> Path:
+        """Generate a FASTA file for mutated sequences.
+
+        Parameters
+        ----------
+        mutation_name : str
+            Name/identifier for the mutation.
+        mutated_sequences : List[str]
+            List of mutated sequences.
+        output_dir : Path
+            Directory to save FASTA file.
+
+        Returns
+        -------
+        Path
+            Path to the generated FASTA file.
+        """
+        output_dir = Path(output_dir)
+        ensure_directory(output_dir)
+
+        # Format sequences with ':' separator for multi-chain
+        sequence_str = ":".join(seq.strip() for seq in mutated_sequences)
+
+        fasta_path = output_dir / f"{mutation_name}.fasta"
+        with open(fasta_path, "w") as f:
+            f.write(f">{mutation_name}\n{sequence_str}\n")
+
+        return fasta_path
+
     def generate_all_fastas(
         self,
         output_dir: Path | str,
@@ -268,7 +271,10 @@ class MutationGenerator:
         for mut_str in expanded_mutations:
             # Apply mutations to generate mutated sequences
             mutated_sequences = self.apply_mutation(mut_str)
-            mutation_name = mut_str.replace(",", "_")
+            if self.protein_name != "":
+                mutation_name = self.protein_name + "-" + mut_str.replace(",", "_")
+            else:
+                mutation_name = mut_str.replace(",", "_")
 
             fasta_path = self.generate_fasta(
                 mutation_name, mutated_sequences, output_dir
