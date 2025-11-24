@@ -14,6 +14,9 @@ from joblib import Parallel, delayed
 
 logger = logging.getLogger(__name__)
 
+# load the GP models into memory for efficiency
+GP_SINGLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_single_AF2.pkl")
+GP_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_multiple_AF2.pkl")
 
 class ProdigyPredictor:
     """Wrapper for Prodigy Kd prediction."""
@@ -126,27 +129,32 @@ class GaussianProcessPredictor:
     def __init__(
         self,
         wdir: Path,
-        multiple_or_single: str = "multiple",
+        model_type: str = "multiple",
         temperature: float = 25.0,
         distance_cutoff: float = 5.5,
         acc_threshold: float = 0.05,
     ):
         """Initialize Gaussian Process predictor."""
         self.wdir = Path(wdir).expanduser().resolve()
+        self.model_type = model_type
         self.temperature = temperature
         self.distance_cutoff = distance_cutoff
         self.acc_threshold = acc_threshold
         # load the GP model
-        self.model = self.load_model(multiple_or_single)
+        self.model = self.load_model()
 
-    def load_model(self, multiple_or_single: str):
+    def load_model(self):
         """Load the Gaussian Process model."""
-        if multiple_or_single == "multiple":
-            model_path = self.wdir / "gp_model_multiple.joblib"
+        # TODO: add pkl files to the package data
+        if self.model_type.lower() == "gp_multiple":
+            model_path = GP_MULTIPLE_MODEL
+        elif self.model_type.lower() == "gp_single":
+            model_path = GP_SINGLE_MODEL
         else:
-            model_path = self.wdir / "gp_model_single.joblib"
+            raise ValueError("model_type must be either 'gp_multiple' or 'gp_single'")
 
         gp_model = joblib.load(model_path)
+
         return gp_model
 
     def _predict_kd_single_pdb(self, pdb_fpath: Path) -> float:
