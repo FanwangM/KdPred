@@ -5,7 +5,7 @@ import subprocess
 import numpy as np
 from collections import OrderedDict
 from pathlib import Path
-from typing import List, Dict, Optional
+from typing import List, Dict, Optional, Tuple
 import pandas as pd
 import logging
 import joblib
@@ -174,7 +174,7 @@ class GaussianProcessPredictor:
     def predict_kd(
         self,
         pdb_fpath: Optional[Path] = None,
-    ) -> float | np.ndarray:
+    ) -> Tuple[float | np.ndarray, float | np.ndarray]:
         """Predict Kd values for one or many PDBs in a single batch (one mutant type).
 
         Parameters
@@ -282,6 +282,6 @@ class GaussianProcessPredictor:
         # perform PCA transformation
         feats = self.pca_model.transform(feats)
         # predict Kd using GP model
-        kd_pred = self.gp_model.predict(feats)
+        kd_pred_mean, kd_pred_std = self.gp_model.predict(X=feats, return_std=True)
 
-        return float(kd_pred[0])
+        return kd_pred_mean, kd_pred_std
