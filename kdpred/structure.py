@@ -17,7 +17,8 @@ class ColabFoldPredictor:
         self,
         colabfold_command: str = "colabfold_batch",
         num_recycles: int = 3,
-        num_models: int = 5
+        num_models: int = 5,
+        mutation_name: Optional[str] = None,
     ):
         """Initialize ColabFold predictor.
 
@@ -29,11 +30,14 @@ class ColabFoldPredictor:
             Number of recycles for structure prediction, by default 3.
         num_models : int, optional
             Number of models to generate, by default 5.
+        mutation_name : Optional[str], optional
+            Name/identifier for the mutation, by default None.
 
         """
         self.colabfold_command = colabfold_command
         self.num_recycles = num_recycles
         self.num_models = num_models
+        self.mutation_name = mutation_name
 
         # Check ColabFold availability at init, do fast check without --help output.
         try:
@@ -41,7 +45,7 @@ class ColabFoldPredictor:
                 [self.colabfold_command, "--help"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=3,
+                timeout=5,
                 check=True
             )
         except Exception:
@@ -53,7 +57,6 @@ class ColabFoldPredictor:
         self,
         fasta_path: Path,
         output_dir: Path,
-        mutation_name: str
     ) -> bool:
         """Predict structure for a single FASTA file.
 
@@ -71,7 +74,14 @@ class ColabFoldPredictor:
         bool
             True if prediction succeeded, False otherwise.
         """
-        output_path = Path(output_dir).resolve() / mutation_name
+        fasta_path = Path(fasta_path).expanduser().resolve()
+        output_dir = Path(output_dir).expanduser().resolve()
+
+        # use mutation_name if provided, else derive from fasta_path
+        if self.mutation_name is None:
+            self.mutation_name = fasta_path.stem
+
+        output_path = output_dir / self.mutation_name
 
         cmd = [
             self.colabfold_command,
@@ -81,7 +91,7 @@ class ColabFoldPredictor:
             "--num-models", str(self.num_models)
         ]
 
-        logger.info(f"Running ColabFold for {mutation_name}...")
+        logger.info(f"Running ColabFold for {self.mutation_name}...")
         logger.info(f"Command: {' '.join(cmd)}")
 
         try:
@@ -91,10 +101,10 @@ class ColabFoldPredictor:
                 text=True,
                 check=True
             )
-            logger.info(f"Successfully predicted structure for {mutation_name}")
+            logger.info(f"Successfully predicted structure for {self.mutation_name}")
             return True
         except subprocess.CalledProcessError as e:
-            logger.error(f"ColabFold failed for {mutation_name}: {e.stderr}")
+            logger.error(f"ColabFold failed for {self.mutation_name}: {e.stderr}")
             return False
         except Exception as e:
             logger.error(f"Unexpected error during ColabFold prediction: {e}")
@@ -120,27 +130,29 @@ class ColabFoldPredictor:
             List of success flags (True/False) for each prediction.
 
         """
+        fasta_paths = [Path(fp).expanduser().resolve() for fp in fasta_paths]
+        output_dir = Path(output_dir).expanduser().resolve()
+        os.makedirs(output_dir, exist_ok=True)
+
         # Run structure predictions in parallel using joblib
         results: List[bool] = Parallel(n_jobs=-1)(
             delayed(self.predict_structure)(
-            fasta_path,
-            output_dir,
-            fasta_path.stem
+            fasta_path=fasta_path,
+            output_dir=output_dir,
+            mutation_name=fasta_path.stem
             )
             for fasta_path in fasta_paths
         )
 
         return results
 
-    def get_pdb_files(self, output_dir: Path, mutation_name: str) -> List[Path]:
+    def get_pdb_files(self, output_dir: Path) -> List[Path]:
         """Get all PDB files generated for a mutation.
 
         Parameters
         ----------
         output_dir : Path
             Directory containing structure predictions.
-        mutation_name : str
-            Name/identifier for the mutation.
 
         Returns
         -------
@@ -148,9 +160,9 @@ class ColabFoldPredictor:
             List of paths to PDB files.
 
         """
-        mutation_dir = output_dir / mutation_name
+        mutation_dir = Path(output_dir).expanduser().resolve() / self.mutation_name
         if not mutation_dir.exists():
             return []
-
         pdb_files = sorted(mutation_dir.rglob("*.pdb"))
+
         return pdb_files
