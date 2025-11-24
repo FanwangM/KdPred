@@ -118,6 +118,23 @@ class GaussianProcessPredictor:
         """Initialize Gaussian Process predictor."""
         pass
 
-    def predict(self, ) -> np.ndarray:
+    def predict_kd(self, ) -> np.ndarray:
         """Predict Kd values for a given input."""
+
+        # predict the Kd values
+
+        #
+
+        pass
+
+    def prepare_feat(self, ) -> np.ndarray:
+        """Prepare features for Gaussian Process model."""
+        # load the data
+
+        # process the data
+
+        # generate the features
+
+        # post-process the features
+
         pass
