@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 # load the GP models into memory for efficiency
 GP_SINGLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_single_AF2.pkl")
 GP_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_multiple_AF2.pkl")
-PCA_SINGLE_MODEL = joblib.load(Path(__file__).parent / "pca_single_AF2.joblib")
-PCA_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "pca_multiple_AF2.joblib")
+PCA_SINGLE_MODEL = joblib.load(Path(__file__).parent / "pca_single_AF2.pkl")
+PCA_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "pca_multiple_AF2.pkl")
 
 
 class ProdigyPredictor:
@@ -132,7 +132,7 @@ class GaussianProcessPredictor:
     def __init__(
         self,
         wdir: Path,
-        model_type: str = "multiple",
+        model_type: str = "gp_multiple",
         temperature: float = 25.0,
         distance_cutoff: float = 5.5,
         acc_threshold: float = 0.05,
@@ -160,71 +160,67 @@ class GaussianProcessPredictor:
 
         return gp_model, pca_model
 
-    def _predict_kd_single_pdb(self, pdb_fpath: Path) -> float:
-        # check if pdb_fpath is a directory or a file
-        pdb_fpath = Path(pdb_fpath).expanduser().resolve()
-        if pdb_fpath.is_dir():
-            # get all the pdb files in the working directory
-            pdb_fpaths = list(pdb_fpath.glob("*.pdb"))
-            # get the top pdb file
-            pdb_fpaths.sort()
-            pdb_fpath = [
-                pdb_fpath for pdb_fpath in pdb_fpaths if "rank_001" in pdb_fpath.name
-            ][0]
+    def predict_kd(
+        self,
+        pdb_fpath: Optional[Path] = None,
+    ) -> float | np.ndarray:
+        """Predict Kd values for one or many PDBs in a single batch (one mutant type)."""
 
-        # prepare features
+        if pdb_fpath is None:
+            pdb_paths = sorted(self.wdir.glob("*.pdb"))
+        else:
+            pdb_source = Path(pdb_fpath).expanduser().resolve()
+            if pdb_source.is_dir():
+                pdb_paths = sorted(pdb_source.glob("*.pdb"))
+                rank_001 = [p for p in pdb_paths if "rank_001" in p.name]
+                pdb_paths = (
+                    [rank_001[0] if rank_001 else pdb_paths[0]] if pdb_paths else []
+                )
+            else:
+                pdb_paths = [pdb_source]
+
+        if not pdb_paths:
+            raise FileNotFoundError("No PDB files found for prediction.")
+
         prodigy_pred = ProdigyPredictor(
             temperature=self.temperature,
             distance_cutoff=self.distance_cutoff,
             acc_threshold=self.acc_threshold,
         )
-        prodigy_features = prodigy_pred.feature_gen_single(pdb_fpath)
-        prodigy_features.pop("kd_val", None)
-        # convert the features to a pandas dataframe
-        df_feat_sub = pd.DataFrame([prodigy_features]).to_numpy()
-        # post-process the features
-        # pca object for single-feature case
-        feats_pca = self.pca_model.transform(df_feat_sub)
-        # perform the inference
-        kd_pred = self.gp_model.predict(feats_pca)
 
-        return kd_pred
+        df_feat_list = []
+        for idx, pdb_path in enumerate(pdb_paths):
+            feat_dict = prodigy_pred.feature_gen_single(pdb_path)
+            print(f"logkd from prodigy: {np.log10(float(feat_dict['kd_val']))} µM")
+            feat_dict.pop("kd_val", None)
+            df_features_tmp = pd.DataFrame(feat_dict, index=[0])
+            df_features_tmp = df_features_tmp[
+                [
+                    "ICs",
+                    "nis_a",
+                    "nis_c",
+                    "ba_val",
+                    "AA",
+                    "PP",
+                    "CC",
+                    "AP",
+                    "CP",
+                    "AC",
+                ]
+            ]
+            df_features_tmp.columns = [
+                col + f"_{idx}" for col in df_features_tmp.columns
+            ]
 
-    def _predict_kd_multiple_pdbs(
-        self,
-        temperature: float = 25.0,
-        distance_cutoff: float = 5.5,
-        acc_threshold: float = 0.05,
-    ) -> np.ndarray:
-        """Prepare features for Gaussian Process model."""
-        # get all the pdb files in the working directory
-        pdb_fpaths = list(self.wdir.glob("*.pdb"))
-        # sort the pdb files
-        pdb_fpaths.sort()
+            df_feat_list.append(df_features_tmp)
 
-        df_feats_list = []
-        # load the data
-        for pdb_fpath in pdb_fpaths:
-            prodigy_pred = ProdigyPredictor(
-                temperature=self.temperature,
-                distance_cutoff=self.distance_cutoff,
-                acc_threshold=self.acc_threshold,
-            )
-            prodigy_features = prodigy_pred.feature_gen_single(pdb_fpath)
-            prodigy_features.pop("kd_val", None)
-            # convert the features to a pandas dataframe
-            df_feat_sub = pd.DataFrame([prodigy_features])
-            df_feats_list.append(df_feat_sub)
+        df_feats = pd.concat(df_feat_list, axis=1)
+        print(df_feats.head())
+        # check if df_feats has nan values
+        if df_feats.isnull().values.any():
+            print("Feature matrix contains NaN values. Cannot proceed.")
 
-        # combine the dataframes vertically
-        df_feats = pd.concat(df_feats_list, ignore_index=True)
-
-        # post-process the features
-        # pca object for multiple-feature case
-
-        feats_pca = self.pca_model.transform(df_feats)
-
-        # perform the inference
+        feats_pca = self.pca_model.transform(df_feats.to_numpy())
         kd_pred = self.gp_model.predict(feats_pca)
 
         return kd_pred
