@@ -2,8 +2,7 @@
 
 import os
 from pathlib import Path
-from typing import List, Tuple, Optional, Union
-
+from typing import List, Optional, Tuple, Union
 
 # Standard 20 amino acids
 STANDARD_AMINO_ACIDS = [
@@ -101,8 +100,7 @@ def parse_mutation(mutation_str: str) -> Tuple[str, str, int, Optional[str]]:
 
 
 def validate_mutation(
-    mutation_str: str,
-    protein_sequences: List[str]
+    mutation_str: str, protein_sequences: List[str]
 ) -> Tuple[bool, Optional[str]]:
     """Validate a mutation against protein sequences.
 
@@ -142,7 +140,10 @@ def validate_mutation(
     # Check chain index
     chain_idx = get_chain_index(chain)
     if chain_idx < 0 or chain_idx >= len(protein_sequences):
-        return False, f"Chain {chain} is out of range (available: A-{chr(ord('A') + len(protein_sequences) - 1)})"
+        return (
+            False,
+            f"Chain {chain} is out of range (available: A-{chr(ord('A') + len(protein_sequences) - 1)})",
+        )
 
     # Check position
     sequence = protein_sequences[chain_idx]
@@ -165,8 +166,7 @@ def validate_mutation(
 
 
 def validate_mutations(
-    mutation_strings: List[str],
-    protein_sequences: List[str]
+    mutation_strings: List[str], protein_sequences: List[str]
 ) -> Tuple[bool, List[str]]:
     """Validate a list of mutations.
 
@@ -226,7 +226,7 @@ def get_chain_index(chain: str) -> int:
         Zero-based index.
 
     """
-    return ord(chain) - ord('A')
+    return ord(chain) - ord("A")
 
 
 def parse_mutations_file(filepath: Path) -> List[str]:

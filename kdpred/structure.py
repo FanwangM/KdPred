@@ -1,10 +1,11 @@
 """Structure prediction module using ColabFold."""
 
+import logging
+import os
 import subprocess
 from pathlib import Path
 from typing import List, Optional, Union
-import logging
-import os
+
 from joblib import Parallel, delayed
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ class ColabFoldPredictor:
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=5,
-                check=True
+                check=True,
             )
         except Exception:
             raise FileNotFoundError(
@@ -86,8 +87,10 @@ class ColabFoldPredictor:
             self.colabfold_command,
             str(fasta_path),
             str(output_path),
-            "--num-recycle", str(self.num_recycles),
-            "--num-models", str(self.num_models)
+            "--num-recycle",
+            str(self.num_recycles),
+            "--num-models",
+            str(self.num_models),
         ]
 
         logger.info(f"Running ColabFold for {self.mutation_name}...")
@@ -104,11 +107,7 @@ class ColabFoldPredictor:
             logger.error(f"Unexpected error during ColabFold prediction: {e}")
             return False
 
-    def predict_structures(
-        self,
-        fasta_paths: List[Path],
-        output_dir: Path
-    ) -> List[bool]:
+    def predict_structures(self, fasta_paths: List[Path], output_dir: Path) -> List[bool]:
         """Predict structures for multiple FASTA files.
 
         Parameters
@@ -131,9 +130,7 @@ class ColabFoldPredictor:
         # Run structure predictions in parallel using joblib
         results: List[bool] = Parallel(n_jobs=-1)(
             delayed(self.predict_structure)(
-            fasta_path=fasta_path,
-            output_dir=output_dir,
-            mutation_name=fasta_path.stem
+                fasta_path=fasta_path, output_dir=output_dir, mutation_name=fasta_path.stem
             )
             for fasta_path in fasta_paths
         )

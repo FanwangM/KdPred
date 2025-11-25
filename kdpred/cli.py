@@ -3,20 +3,22 @@
 import argparse
 import logging
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Union
-from datetime import datetime
+
 import numpy as np
 import pandas as pd
+
+from kdpred.kd_prediction import GaussianProcessPredictor, ProdigyPredictor
 from kdpred.mutations import MutationGenerator
 from kdpred.structure import ColabFoldPredictor
-from kdpred.kd_prediction import GaussianProcessPredictor, ProdigyPredictor
 from kdpred.utils import (
-    read_lines,
-    validate_mutations,
+    STANDARD_AMINO_ACIDS,
     ensure_directory,
     parse_mutations_file,
-    STANDARD_AMINO_ACIDS,
+    read_lines,
+    validate_mutations,
 )
 
 
@@ -31,8 +33,8 @@ def setup_logging(verbose: bool = False):
     level = logging.DEBUG if verbose else logging.INFO
     logging.basicConfig(
         level=level,
-        format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-        datefmt='%Y-%m-%d %H:%M:%S'
+        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
     )
 
 
@@ -178,9 +180,7 @@ def deep_mutational_scanning_pipeline(
 
     # step 5: save the summary results
     if summary_results_fpath is None:
-        summary_results_fpath = (
-            output_dir / f"dms_results_{datetime.now().strftime('%Y%b%d')}.xlsx"
-        )
+        summary_results_fpath = output_dir / f"dms_results_{datetime.now().strftime('%Y%b%d')}.xlsx"
 
     df_results.to_csv(
         Path(summary_results_fpath).expanduser().resolve(),
@@ -195,8 +195,7 @@ def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
         description=(
-            "Deep mutational scanning tool for protein-protein "
-            "binding affinity prediction"
+            "Deep mutational scanning tool for protein-protein " "binding affinity prediction"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
@@ -225,9 +224,7 @@ Mutation format:
     parser.add_argument(
         "--mutations", type=str, required=True, help="Path to file containing mutations"
     )
-    parser.add_argument(
-        "--output", type=str, required=True, help="Output directory for results"
-    )
+    parser.add_argument("--output", type=str, required=True, help="Output directory for results")
     parser.add_argument(
         "--residues",
         type=str,
@@ -263,13 +260,9 @@ Mutation format:
         action="store_true",
         help="Skip mutation sequence generation",
     )
-    parser.add_argument(
-        "--skip-structure", action="store_true", help="Skip structure prediction"
-    )
+    parser.add_argument("--skip-structure", action="store_true", help="Skip structure prediction")
     parser.add_argument("--skip-kd", action="store_true", help="Skip Kd prediction")
-    parser.add_argument(
-        "-v", "--verbose", action="store_true", help="Enable verbose logging"
-    )
+    parser.add_argument("-v", "--verbose", action="store_true", help="Enable verbose logging")
 
     args = parser.parse_args()
     setup_logging(args.verbose)
@@ -335,9 +328,7 @@ Mutation format:
                 residue_list = read_lines(str(residue_path))
                 logger.info("Using %d residues for saturation", len(residue_list))
             else:
-                logger.warning(
-                    "Residue file not found: %s, using default", residue_path
-                )
+                logger.warning("Residue file not found: %s, using default", residue_path)
 
         generator = MutationGenerator(protein_sequences)
         fasta_paths = generator.generate_all_fastas(
@@ -365,13 +356,9 @@ Mutation format:
             logger.error("ColabFold is not available")
             sys.exit(1)
 
-        results = predictor.predict_structures(
-            [str(p) for p in fasta_paths], str(structures_dir)
-        )
+        results = predictor.predict_structures([str(p) for p in fasta_paths], str(structures_dir))
         successful = sum(results)
-        logger.info(
-            "Successfully predicted %d/%d structure(s)", successful, len(fasta_paths)
-        )
+        logger.info("Successfully predicted %d/%d structure(s)", successful, len(fasta_paths))
 
         if successful == 0:
             logger.error("No structures were successfully predicted")
@@ -408,10 +395,7 @@ Mutation format:
 
             if kd_values:
                 stats = kd_predictor.calculate_statistics(kd_values)
-                all_results[mutation_name] = {
-                    "kd_values": kd_values,
-                    "statistics": stats
-                }
+                all_results[mutation_name] = {"kd_values": kd_values, "statistics": stats}
                 logger.info(
                     "%s: avg Kd = %.2f ± %.2f uM (n=%d)",
                     mutation_name,
