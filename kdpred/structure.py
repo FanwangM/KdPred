@@ -46,7 +46,7 @@ class ColabFoldPredictor:
                 [self.colabfold_command, "--help"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
-                timeout=5,
+                timeout=10,
                 check=True,
             )
         except Exception:
