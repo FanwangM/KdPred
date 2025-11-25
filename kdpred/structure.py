@@ -37,7 +37,7 @@ class ColabFoldPredictor:
         self.colabfold_command = colabfold_command
         self.num_recycles = num_recycles
         self.num_models = num_models
-        self.mutation_name = mutation_name
+        self.mutation_name: Optional[str] = mutation_name
 
         # Check ColabFold availability at init, do fast check without --help output.
         try:
@@ -78,10 +78,9 @@ class ColabFoldPredictor:
         output_dir = Path(output_dir).expanduser().resolve()
 
         # use mutation_name if provided, else derive from fasta_path
-        if self.mutation_name is None:
-            self.mutation_name = fasta_path.stem
+        mutation_name = self.mutation_name or fasta_path.stem
 
-        output_path = output_dir / self.mutation_name
+        output_path = output_dir / mutation_name
 
         cmd = [
             self.colabfold_command,
@@ -95,12 +94,7 @@ class ColabFoldPredictor:
         logger.info(f"Command: {' '.join(cmd)}")
 
         try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                check=True
-            )
+            subprocess.run(cmd, capture_output=True, text=True, check=True)
             logger.info(f"Successfully predicted structure for {self.mutation_name}")
             return True
         except subprocess.CalledProcessError as e:
@@ -146,7 +140,7 @@ class ColabFoldPredictor:
 
         return results
 
-    def get_pdb_files(self, output_dir: Path) -> List[Path]:
+    def get_pdb_files(self, output_dir: Path | str) -> List[Path]:
         """Get all PDB files generated for a mutation.
 
         Parameters
@@ -160,9 +154,12 @@ class ColabFoldPredictor:
             List of paths to PDB files.
 
         """
+        if self.mutation_name is None:
+            logger.error("mutation_name is not set; cannot locate PDB files.")
+            return []
         mutation_dir = Path(output_dir).expanduser().resolve() / self.mutation_name
         if not mutation_dir.exists():
             return []
-        pdb_files = sorted(mutation_dir.rglob("*.pdb"))
 
-        return pdb_files
+        pdb_fpaths = sorted(mutation_dir.rglob("*.pdb"))
+        return pdb_fpaths
