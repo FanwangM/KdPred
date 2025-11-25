@@ -45,7 +45,7 @@ def deep_mutational_scanning_pipeline(
     residue_list: Optional[List[str]] = None,
     protein_name: str = "",
     colabfold_cmd: str = "colabfold_batch",
-    job_type: str = "gp",
+    job_type: str = "gp_multiple",  # "prodigy", "gp_single", or "gp_multiple"
     num_recycles: int = 3,
     num_models: int = 5,
     temperature: float = 25.0,
@@ -152,13 +152,24 @@ def deep_mutational_scanning_pipeline(
                 df_results.loc[idx, "kd_mean_prodigy_μM"] = kd_pred_mean
                 df_results.loc[idx, "kd_std_prodigy_μM"] = kd_pred_std
 
-            elif job_type == "gp":
+            elif job_type == "gp_multiple":
                 gp_predictor = GaussianProcessPredictor(
                     wdir=output_dir / fasta_path.stem,
-                    model_type="gp_multiple",
-                    temperature=25.0,
-                    distance_cutoff=5.5,
-                    acc_threshold=0.05,
+                    model_type=job_type,
+                    temperature=temperature,
+                    distance_cutoff=distance_cutoff,
+                    acc_threshold=acc_threshold,
+                )
+                kd_pred_mean, kd_pred_std = gp_predictor.predict_kd(pdb_fpath=None)
+                df_results.loc[idx, "kd_mean_gp_μM"] = kd_pred_mean
+                df_results.loc[idx, "kd_std_gp_μM"] = kd_pred_std
+            elif job_type == "gp_single":
+                gp_predictor = GaussianProcessPredictor(
+                    wdir=output_dir / fasta_path.stem,
+                    model_type=job_type,
+                    temperature=temperature,
+                    distance_cutoff=distance_cutoff,
+                    acc_threshold=acc_threshold,
                 )
                 kd_pred_mean, kd_pred_std = gp_predictor.predict_kd(pdb_fpath=None)
                 df_results.loc[idx, "kd_mean_gp_μM"] = kd_pred_mean
