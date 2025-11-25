@@ -52,16 +52,19 @@ pip install kdpred
 Run the complete deep mutational scanning pipeline:
 
 ```bash
+# suppose your virtual environment is named kd_py312
 conda activate kd_py312
+# navigate to the directory containing protein.txt and mutations.txt
 
 kdtool \
     --protein-seq-fpath protein.txt \
     --mutation-config-fpath mutations.txt \
-    --output-dir /home/legend/Desktop/tmp/kd_demo \
+    --output-dir /full_path/results/ \
     --protein-name DEMO_PROTEIN \
     --colabfold-cmd colabfold_batch \
     --job-type gp_multiple
 ```
+where the job type can be one of: `prodigy`, `gp_single`, or `gp_multiple`. The `prodigy` option uses only Prodigy for Kd prediction on provided structures, while `gp_single` and `gp_multiple` use ColabFold for structure prediction followed by Gaussian Process regression models for Kd predictions with prodigy features.
 
 To get to know all available options, run:
 
@@ -124,30 +127,21 @@ Example: `B.H.68.F` means on chain B, replace Histidine (H) at position 68 with 
 
 ```bash
 kdtool scan \
-    --protein-seq-fpath protein.txt \
-    --mutation-config-fpath mutations.txt \
-    --output-dir results/ \
+    --protein-seq-fpath /full/path/protein.txt \
+    --mutation-config-fpath /full/path/mutations.txt \
+    --output-dir /full/path/results/ \
     --residue-list "A,C,D,E,F"
 ```
-
-Where `residues.txt` contains one amino acid per line:
-```
-A
-C
-D
-E
-F
-...
-```
+where "A, C, D, E, F" are the amino acids to use for saturation mutagenesis.
 
 #### Custom ColabFold/Prodigy settings
 
 ```bash
 kdtool scan \
-    --protein-seq-fpath protein.txt \
-    --mutation-config-fpath mutations.txt \
-    --output-dir results/ \
-    --colabfold-cmd colabfold_batch \
+    --protein-seq-fpath /full/path/protein.txt \
+    --mutation-config-fpath /full/path/mutations.txt \
+    --output-dir /full/path/results/ \
+    --colabfold-cmd /full/path/colabfold_batch \
     --job-type gp_multiple \
     --num-recycles 3 \
     --num-models 5
