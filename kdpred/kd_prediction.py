@@ -16,41 +16,53 @@ from prodigy_prot.modules.prodigy import Prodigy
 
 logger = logging.getLogger(__name__)
 
-# Compatibility shim for loading joblib/pickle files that reference
-# the old numpy RNG module path `numpy.random._mt19937.MT19937`.
-# Some models were pickled with a different numpy version where the
-# BitGenerator class lived under that module path. If the current
-# numpy exposes `MT19937` under a different path, the unpickler
-# fails with "is not a known BitGenerator module." To avoid that,
-# insert a small module alias into sys.modules mapping the old
-# module name to the current `MT19937` implementation.
-try:
-    import sys
-    import types
+# ##===============================================================
+# ## this part is not ideal, but necessary to maintain compatibility
 
-    import numpy as _np
+# # Compatibility shim for loading joblib/pickle files that reference
+# # the old numpy RNG module path `numpy.random._mt19937.MT19937`.
+# # Some models were pickled with a different numpy version where the
+# # BitGenerator class lived under that module path. If the current
+# # numpy exposes `MT19937` under a different path, the unpickler
+# # fails with "is not a known BitGenerator module." To avoid that,
+# # insert a small module alias into sys.modules mapping the old
+# # module name to the current `MT19937` implementation.
+# try:
+#     import sys
+#     import types
 
-    if "numpy.random._mt19937" not in sys.modules:
-        _mod = types.ModuleType("numpy.random._mt19937")
-        # new numpy exposes MT19937 as numpy.random.MT19937
-        try:
-            _mod.MT19937 = _np.random.MT19937
-        except AttributeError:
-            # Fallback: older numpy may not have this attribute; nothing to do
-            pass
-        sys.modules["numpy.random._mt19937"] = _mod
-except Exception:
-    # Don't block module import if the shim fails for any reason.
-    pass
-# Models are loaded lazily to avoid import-time errors when pickle files
-# were created with a different numpy/joblib setup. If loading fails,
-# an informative error will be raised when the models are actually needed.
-GP_SINGLE_MODEL = None
-GP_MULTIPLE_MODEL = None
-PCA_SINGLE_MODEL = None
-PCA_MULTIPLE_MODEL = None
-SCALER_MULTIPLE_MODEL = None
-SCALER_SINGLE_MODEL = None
+#     import numpy as _np
+
+#     if "numpy.random._mt19937" not in sys.modules:
+#         _mod = types.ModuleType("numpy.random._mt19937")
+#         # new numpy exposes MT19937 as numpy.random.MT19937
+#         try:
+#             _mod.MT19937 = _np.random.MT19937
+#         except AttributeError:
+#             # Fallback: older numpy may not have this attribute; nothing to do
+#             pass
+#         sys.modules["numpy.random._mt19937"] = _mod
+# except Exception:
+#     # Don't block module import if the shim fails for any reason.
+#     pass
+# # Models are loaded lazily to avoid import-time errors when pickle files
+# # were created with a different numpy/joblib setup. If loading fails,
+# # an informative error will be raised when the models are actually needed.
+# GP_SINGLE_MODEL = None
+# GP_MULTIPLE_MODEL = None
+# PCA_SINGLE_MODEL = None
+# PCA_MULTIPLE_MODEL = None
+# SCALER_MULTIPLE_MODEL = None
+# SCALER_SINGLE_MODEL = None
+# ##===============================================================
+
+
+GP_SINGLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_single_AF2.pkl")
+GP_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_multiple_AF2.pkl")
+PCA_SINGLE_MODEL = joblib.load(Path(__file__).parent / "pca_single_AF2.pkl")
+PCA_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "pca_multiple_AF2.pkl")
+SCALER_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "scaler_multiple_AF2.pkl")
+SCALER_SINGLE_MODEL = joblib.load(Path(__file__).parent / "scaler_single_AF2.pkl")
 
 
 def _try_load_model(path: Path):
@@ -186,38 +198,52 @@ class GaussianProcessPredictor:
         # load the GP model
         self.gp_model, self.pca_model, self.scaler_model = self.load_model()
 
+    # def load_model(self):
+    #     """Load the Gaussian Process model."""
+    #     models_dir = Path(__file__).parent / "models"
+
+    #     def _load_or_global(global_var, fname):
+    #         # if already loaded in memory, return it
+    #         if global_var is not None:
+    #             return global_var
+    #         # otherwise attempt to load from file
+    #         p = models_dir / fname
+    #         if not p.exists():
+    #             raise FileNotFoundError(f"Required model file not found: {p}")
+    #         try:
+    #             return _try_load_model(p)
+    #         except Exception as e:
+    #             raise RuntimeError(
+    #                 f"Failed to load model file {p}: {e}\n"
+    #                 "This often happens when the model pickle was created with a "
+    #                 "different numpy/joblib version. Recreate the model with the "
+    #                 "current environment or use a matching numpy version."
+    #             )
+
+    #     mt = self.model_type.lower()
+    #     if mt == "gp_multiple":
+    #         gp_model = _load_or_global(GP_MULTIPLE_MODEL, "gp_model_multiple_AF2.pkl")
+    #         pca_model = _load_or_global(PCA_MULTIPLE_MODEL, "pca_multiple_AF2.pkl")
+    #         scaler_model = _load_or_global(SCALER_MULTIPLE_MODEL, "scaler_multiple_AF2.pkl")
+    #     elif mt == "gp_single":
+    #         gp_model = _load_or_global(GP_SINGLE_MODEL, "gp_model_single_AF2.pkl")
+    #         pca_model = _load_or_global(PCA_SINGLE_MODEL, "pca_single_AF2.pkl")
+    #         scaler_model = _load_or_global(SCALER_SINGLE_MODEL, "scaler_single_AF2.pkl")
+    #     else:
+    #         raise ValueError("model_type must be either 'gp_multiple' or 'gp_single'")
+
+    #     return gp_model, pca_model, scaler_model
+
     def load_model(self):
         """Load the Gaussian Process model."""
-        # TODO: add pkl files to the package data
-        models_dir = Path(__file__).parent / "models"
-
-        def _load_or_global(global_var, fname):
-            # if already loaded in memory, return it
-            if global_var is not None:
-                return global_var
-            # otherwise attempt to load from file
-            p = models_dir / fname
-            if not p.exists():
-                raise FileNotFoundError(f"Required model file not found: {p}")
-            try:
-                return _try_load_model(p)
-            except Exception as e:
-                raise RuntimeError(
-                    f"Failed to load model file {p}: {e}\n"
-                    "This often happens when the model pickle was created with a "
-                    "different numpy/joblib version. Recreate the model with the "
-                    "current environment or use a matching numpy version."
-                )
-
-        mt = self.model_type.lower()
-        if mt == "gp_multiple":
-            gp_model = _load_or_global(GP_MULTIPLE_MODEL, "gp_model_multiple_AF2.pkl")
-            pca_model = _load_or_global(PCA_MULTIPLE_MODEL, "pca_multiple_AF2.pkl")
-            scaler_model = _load_or_global(SCALER_MULTIPLE_MODEL, "scaler_multiple_AF2.pkl")
-        elif mt == "gp_single":
-            gp_model = _load_or_global(GP_SINGLE_MODEL, "gp_model_single_AF2.pkl")
-            pca_model = _load_or_global(PCA_SINGLE_MODEL, "pca_single_AF2.pkl")
-            scaler_model = _load_or_global(SCALER_SINGLE_MODEL, "scaler_single_AF2.pkl")
+        if self.model_type == "gp_multiple":
+            gp_model = GP_MULTIPLE_MODEL
+            pca_model = PCA_MULTIPLE_MODEL
+            scaler_model = SCALER_MULTIPLE_MODEL
+        elif self.model_type == "gp_single":
+            gp_model = GP_SINGLE_MODEL
+            pca_model = PCA_SINGLE_MODEL
+            scaler_model = SCALER_SINGLE_MODEL
         else:
             raise ValueError("model_type must be either 'gp_multiple' or 'gp_single'")
 
