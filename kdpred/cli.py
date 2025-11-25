@@ -1,8 +1,6 @@
 """Command-line interface for deep mutational scanning."""
 
-import argparse
 import logging
-import sys
 import warnings
 from datetime import datetime
 from pathlib import Path
@@ -17,10 +15,7 @@ from kdpred.mutations import MutationGenerator
 from kdpred.structure import ColabFoldPredictor
 from kdpred.utils import (
     STANDARD_AMINO_ACIDS,
-    ensure_directory,
-    parse_mutations_file,
     read_lines,
-    validate_mutations,
 )
 
 
@@ -244,7 +239,8 @@ def deep_mutational_scanning_pipeline(
     "--residue-list",
     type=str,
     default=None,
-    help="Comma-separated list of residues for saturation mutations. If not provided, standard amino acids will be used.",
+    help="Comma-separated list of residues for saturation mutations. "
+    "If not provided, standard amino acids will be used.",
 )
 @click.option(
     "--protein-name",
