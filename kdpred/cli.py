@@ -4,7 +4,7 @@ import argparse
 import logging
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Union
 from datetime import datetime
 import numpy as np
 import pandas as pd
@@ -37,9 +37,9 @@ def setup_logging(verbose: bool = False):
 
 
 def deep_mutational_scanning_pipeline(
-    protein_seq_fpath: Path | str,
-    mutation_config_fpath: Path | str,
-    output_dir: Path | str,
+    protein_seq_fpath: Union[Path, str],
+    mutation_config_fpath: Union[Path, str],
+    output_dir: Union[Path, str],
     residue_list: Optional[List[str]] = None,
     protein_name: str = "",
     colabfold_cmd: str = "colabfold_batch",
@@ -49,7 +49,7 @@ def deep_mutational_scanning_pipeline(
     temperature: float = 25.0,
     distance_cutoff: float = 5.5,
     acc_threshold: float = 0.05,
-    summary_results_fpath: Optional[Path | str] = None,
+    summary_results_fpath: Optional[Union[Path, str]] = None,
 ):
     """Run the deep mutational scanning pipeline.
 

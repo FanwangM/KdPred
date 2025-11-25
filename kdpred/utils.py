@@ -63,7 +63,7 @@ def is_valid_amino_acid(letter: str) -> bool:
     return letter.upper() in STANDARD_AMINO_ACIDS
 
 
-def parse_mutation(mutation_str: str) -> Tuple[str, str, int, str | None]:
+def parse_mutation(mutation_str: str) -> Tuple[str, str, int, Optional[str]]:
     """Parse a mutation string in format 'Chain.Wildtype.Position.Mutant'.
 
     This function only parses the format and does not validate the values.

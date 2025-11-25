@@ -2,7 +2,7 @@
 
 import subprocess
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Union
 import logging
 import os
 from joblib import Parallel, delayed
@@ -140,7 +140,7 @@ class ColabFoldPredictor:
 
         return results
 
-    def get_pdb_files(self, output_dir: Path | str) -> List[Path]:
+    def get_pdb_files(self, output_dir: Union[Path, str]) -> List[Path]:
         """Get all PDB files generated for a mutation.
 
         Parameters

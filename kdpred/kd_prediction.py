@@ -5,7 +5,7 @@ import subprocess
 import numpy as np
 from collections import OrderedDict
 from pathlib import Path
-from typing import List, Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, Union
 import pandas as pd
 import logging
 import joblib
@@ -55,7 +55,7 @@ class ProdigyPredictor:
         self.distance_cutoff = distance_cutoff
         self.acc_threshold = acc_threshold
 
-    def feature_gen_single(self, pdb_path: Path | str) -> dict:
+    def feature_gen_single(self, pdb_path: Union[Path, str]) -> dict:
         """Predict Kd for a single PDB structure.
 
         Parameters
@@ -174,7 +174,7 @@ class GaussianProcessPredictor:
     def predict_kd(
         self,
         pdb_fpath: Optional[Path] = None,
-    ) -> Tuple[float | np.ndarray, float | np.ndarray]:
+    ) -> Tuple[Union[float, np.ndarray], Union[float, np.ndarray]]:
         """Predict Kd values for one or many PDBs in a single batch (one mutant type).
 
         Parameters
@@ -185,7 +185,7 @@ class GaussianProcessPredictor:
 
         Returns
         -------
-        kd: float | np.ndarray
+        kd: Union[float, np.ndarray]
             Predicted Kd value(s) in µM.
 
         Notes

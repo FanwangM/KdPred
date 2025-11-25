@@ -3,7 +3,7 @@
 import itertools as it
 from copy import deepcopy
 from pathlib import Path
-from typing import List, Dict, Tuple, Optional
+from typing import Dict, List, Optional, Tuple, Union
 
 from kdpred.utils import parse_mutation, get_chain_index, ensure_directory
 from kdpred.utils import STANDARD_AMINO_ACIDS
@@ -205,7 +205,7 @@ class MutationGenerator:
         self,
         mutation_name: str,
         mutated_sequences: List[str],
-        output_dir: Path | str,
+        output_dir: Union[Path, str],
     ) -> Path:
         """Generate a FASTA file for mutated sequences.
 
@@ -237,7 +237,7 @@ class MutationGenerator:
 
     def generate_all_fastas(
         self,
-        output_dir: Path | str,
+        output_dir: Union[Path, str],
         mutation_list: List[str],
         residue_list: Optional[List[str]] = None,
     ) -> List[Path]:
