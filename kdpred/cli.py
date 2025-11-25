@@ -3,6 +3,7 @@
 import argparse
 import logging
 import sys
+import warnings
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Union
@@ -128,11 +129,6 @@ def deep_mutational_scanning_pipeline(
             output_dir=Path(output_dir).resolve(),
         )
 
-        # if colabfold_status:
-        #     df_results.loc[idx, "AF2_status"] = "Success"
-        # else:
-        #     df_results.loc[idx, "AF2_status"] = "Failed"
-
         if colabfold_status:
             df_results.loc[idx, "AF2_status"] = "Success"
             logging.info("Structure prediction succeeded for %s", fasta_path.stem)
@@ -191,12 +187,35 @@ def deep_mutational_scanning_pipeline(
             continue
 
     # step 5: save the summary results
+    # when no path is provided, save to output_dir/dms_results_<date>.csv
     if summary_results_fpath is None:
-        summary_results_fpath = output_dir / f"dms_results_{datetime.now().strftime('%Y%b%d')}.xlsx"
-    df_results.to_csv(
-        Path(summary_results_fpath).expanduser().resolve(),
-        index=False,
-    )
+        summary_results_fpath = output_dir / f"dms_results_{datetime.now().strftime('%Y%b%d')}.csv"
+    # when a path is provided
+    else:
+        summary_results_fpath = Path(summary_results_fpath).expanduser().resolve()
+        if summary_results_fpath.suffix.lower() in [".csv", ".tsv", ".txt"]:
+            sep = "\t" if summary_results_fpath.suffix.lower() in [".tsv", ".txt"] else ","
+            df_results.to_csv(
+                summary_results_fpath,
+                index=False,
+                sep=sep,
+            )
+        elif summary_results_fpath.suffix.lower() in [".xlsx", ".xls"]:
+            df_results.to_excel(
+                summary_results_fpath,
+                index=False,
+                engine="openpyxl",
+            )
+        else:
+            warnings.warn(
+                f"Unrecognized file extension {summary_results_fpath.suffix}. Saving as CSV format."
+            )
+            df_results.to_csv(
+                summary_results_fpath.with_suffix(".csv"),
+                index=False,
+                sep="\t",
+            )
+
     logging.info("Summary results saved to %s", summary_results_fpath)
 
     return df_results
