@@ -17,9 +17,6 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "Topic :: Scientific/Engineering :: Bio-Informatics",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.7",
-    "Programming Language :: Python :: 3.8",
-    "Programming Language :: Python :: 3.9",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
 ]
@@ -41,8 +38,9 @@ dev = [
     "flake8>=3.8",
 ]
 
+# entry point for command line interface
 [project.scripts]
-kdpred = "kdpred.cli:main"
+kdtool = "kdpred.cli:main"
 
 [tool.setuptools]
 packages = ["kdpred"]
