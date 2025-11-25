@@ -278,11 +278,13 @@ class GaussianProcessPredictor:
                     "gp_multiple model requires exactly five PDB files. "
                     f"Only {len(pdb_paths)} found."
                 )
-            else:
+            elif len(pdb_paths) > 5:
                 warnings.warn(
                     "gp_multiple model requires exactly five PDB files. Taking the first five only."
                 )
                 pdb_paths = pdb_paths[:5]
+            else:
+                pass  # exactly five pdbs provided
 
         prodigy_pred = ProdigyPredictor(
             temperature=self.temperature,
