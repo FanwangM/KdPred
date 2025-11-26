@@ -1,4 +1,34 @@
 
+
+[project]
+name = "kdpred"
+description = "Deep mutational scanning tool for protein-protein binding affinity prediction"
+readme = "README.md"
+requires-python = ">=3.12"
+license = {file = "LICENSE"}
+authors = [
+    {name = "Fanwang Meng", email = "fanwang.meng@queensu.ca"}
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dynamic = [
+    "dependencies",
+    "optional-dependencies",
+    "version",
+]
+
+# entry point for command line interface
+[project.scripts]
+kdtool = "kdpred.cli:main"
+
 [build-system]
 requires = ["setuptools>=64", "setuptools-scm>=8", "wheel", "build"]
 build-backend = "setuptools.build_meta"
@@ -21,46 +51,3 @@ zip-safe = true
 kdpred = ["models/*.joblib", "models/*.pkl"]
 
 
-[project]
-name = "kdpred"
-description = "Deep mutational scanning tool for protein-protein binding affinity prediction"
-readme = "README.md"
-requires-python = ">=3.12"
-license = {file = "LICENSE"}
-authors = [
-    {name = "Fanwang Meng", email = "fanwang.meng@queensu.ca"}
-]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Science/Research",
-    "Topic :: Scientific/Engineering :: Bio-Informatics",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
-    "Programming Language :: Python :: 3.13",
-]
-dependencies = [
-    "pandas>=1.3.0",
-    "openpyxl>=3.0.0",
-    "numpy==2.2.4",
-    # if having problems installing prodigy-prot, try install freesasa first manually:
-    # env CFLAGS="" CPPFLAGS="" CPATH="" python -m pip install freesasa
-    "prodigy-prot==2.4.0",
-    "scikit-learn==1.6.1",
-]
-dynamic = [
-    "dependencies",
-    "optional-dependencies",
-    "version",
-]
-
-[project.optional-dependencies]
-dev = [
-    "black>=25.11.0",
-    "isort>=7.0.0",
-]
-
-# entry point for command line interface
-[project.scripts]
-kdtool = "kdpred.cli:main"
