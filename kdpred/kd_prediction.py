@@ -57,12 +57,12 @@ logger = logging.getLogger(__name__)
 # ##===============================================================
 
 
-GP_SINGLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_single_AF2.pkl")
-GP_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "gp_model_multiple_AF2.pkl")
-PCA_SINGLE_MODEL = joblib.load(Path(__file__).parent / "pca_single_AF2.pkl")
-PCA_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "pca_multiple_AF2.pkl")
-SCALER_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "scaler_multiple_AF2.pkl")
-SCALER_SINGLE_MODEL = joblib.load(Path(__file__).parent / "scaler_single_AF2.pkl")
+GP_SINGLE_MODEL = joblib.load(Path(__file__).parent / "models" / "gp_model_single_AF2.pkl")
+GP_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "models" / "gp_model_multiple_AF2.pkl")
+PCA_SINGLE_MODEL = joblib.load(Path(__file__).parent / "models" / "pca_single_AF2.pkl")
+PCA_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "models" / "pca_multiple_AF2.pkl")
+SCALER_MULTIPLE_MODEL = joblib.load(Path(__file__).parent / "models" / "scaler_multiple_AF2.pkl")
+SCALER_SINGLE_MODEL = joblib.load(Path(__file__).parent / "models" / "scaler_single_AF2.pkl")
 
 
 def _try_load_model(path: Path):
