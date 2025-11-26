@@ -1,8 +1,8 @@
 # KdPred
 
 [![This project supports Python 3.12+](https://img.shields.io/badge/Python-3.12+-blue.svg)](https://python.org/downloads)
-[![GPLv3 License](https://img.shields.io/badge/License-GPL%20v3-yellow.svg)](https://opensource.org/licenses/)
-[![PyPI Release](https://github.com/FanwangM/KdPred/actions/workflows/pypi_release.yaml/badge.svg)](https://github.com/FanwangM/KdPred/actions/workflows/pypi_release.yaml)
+[![GPLv3 License](https://img.shields.io/badge/License-GPL%20v3-yellow.svg?color=blue)](https://opensource.org/licenses/)
+[![PyPI version](https://img.shields.io/pypi/v/KdPred.svg?color=blue)](https://pypi.org/project/KdPred/)
 
 ## Overview
 
