@@ -19,7 +19,7 @@ env:
   PYPI_NAME: KdPred
 
 jobs:
-  publish:
+  build:
     name: Build and Publish
     runs-on: ${{ matrix.os }}
     strategy:
