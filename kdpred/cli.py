@@ -200,7 +200,10 @@ def deep_mutational_scanning_pipeline(
     # prepare the results file path
     # when no path is provided, save to output_dir/dms_results_<date>.csv
     if summary_results_fpath is None:
-        results_fpath = output_dir / f"dms_results_{datetime.now().strftime('%Y%b%d')}.csv"
+        results_fpath = (
+            output_dir
+            / f"dms_results_{datetime.now().strftime('%Y%b%d')}_{datetime.now().strftime('%H%M%S')}.csv"
+        )
     # when a path is provided
     else:
         # when only a file name is provided, save to output_dir/<file_name>
