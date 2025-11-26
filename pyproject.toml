@@ -1,10 +1,28 @@
+
 [build-system]
-requires = ["setuptools>=45", "wheel"]
+requires = ["setuptools>=64", "setuptools-scm>=8", "wheel", "build"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+optional-dependencies = {dev = { file = ["requirements_dev.txt"] }}
+
+[tool.setuptools_scm]
+# can be empty if no extra settings are needed, presence enables setuptools-scm
+
+[tool.setuptools]
+packages = ["kdpred"]
+platforms = ["Linux", "Windows", "MacOS"]
+include-package-data = true
+zip-safe = true
+
+# package data
+[tool.setuptools.package-data]
+kdpred = ["models/*.joblib", "models/*.pkl"]
+
 
 [project]
 name = "kdpred"
-version = "0.0.1a1"
 description = "Deep mutational scanning tool for protein-protein binding affinity prediction"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -31,6 +49,11 @@ dependencies = [
     "prodigy-prot==2.4.0",
     "scikit-learn==1.6.1",
 ]
+dynamic = [
+    "dependencies",
+    "optional-dependencies",
+    "version",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -41,10 +64,3 @@ dev = [
 # entry point for command line interface
 [project.scripts]
 kdtool = "kdpred.cli:main"
-
-[tool.setuptools]
-packages = ["kdpred"]
-
-# package data
-[tool.setuptools.package-data]
-kdpred = ["models/*.joblib", "models/*.pkl"]
