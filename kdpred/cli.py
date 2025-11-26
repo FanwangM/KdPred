@@ -78,6 +78,14 @@ def deep_mutational_scanning_pipeline(
         Number of models for ColabFold, by default 5.
     job_type : str, optional
         Type of Kd prediction model to use, by default "gp". The other option is "prodigy".
+    temperature : float, optional
+        Temperature for Kd prediction, by default 25.0.
+    distance_cutoff : float, optional
+        Distance cutoff for Kd prediction, by default 5.5.
+    acc_threshold : float, optional
+        Accessibility threshold for Kd prediction, by default 0.05.
+    summary_results_fpath : Optional[str], optional
+        Path to save the summary results file, by default None.
 
     """
     output_dir = Path(output_dir).expanduser().resolve()
@@ -188,36 +196,45 @@ def deep_mutational_scanning_pipeline(
             continue
 
     # step 5: save the summary results
+
+    # prepare the results file path
     # when no path is provided, save to output_dir/dms_results_<date>.csv
     if summary_results_fpath is None:
-        summary_results_fpath = output_dir / f"dms_results_{datetime.now().strftime('%Y%b%d')}.csv"
+        results_fpath = output_dir / f"dms_results_{datetime.now().strftime('%Y%b%d')}.csv"
     # when a path is provided
     else:
-        summary_results_fpath = Path(summary_results_fpath).expanduser().resolve()
-        if summary_results_fpath.suffix.lower() in [".csv", ".tsv", ".txt"]:
-            sep = "\t" if summary_results_fpath.suffix.lower() in [".tsv", ".txt"] else ","
-            df_results.to_csv(
-                summary_results_fpath,
-                index=False,
-                sep=sep,
-            )
-        elif summary_results_fpath.suffix.lower() in [".xlsx", ".xls"]:
-            df_results.to_excel(
-                summary_results_fpath,
-                index=False,
-                engine="openpyxl",
-            )
+        # when only a file name is provided, save to output_dir/<file_name>
+        if Path(summary_results_fpath).parent == Path("."):
+            results_fpath = output_dir / summary_results_fpath
+        # when a full path is provided
         else:
-            warnings.warn(
-                f"Unrecognized file extension {summary_results_fpath.suffix}. Saving as CSV format."
-            )
-            df_results.to_csv(
-                summary_results_fpath.with_suffix(".csv"),
-                index=False,
-                sep="\t",
-            )
+            results_fpath = Path(summary_results_fpath).expanduser().resolve()
 
-    logging.info("Summary results saved to %s", summary_results_fpath)
+    # save according to the file extensions
+    if results_fpath.suffix.lower() in [".csv", ".tsv", ".txt"]:
+        sep = "\t" if results_fpath.suffix.lower() in [".tsv", ".txt"] else ","
+        df_results.to_csv(
+            results_fpath,
+            index=False,
+            sep=sep,
+        )
+    elif results_fpath.suffix.lower() in [".xlsx", ".xls"]:
+        df_results.to_excel(
+            results_fpath,
+            index=False,
+            engine="openpyxl",
+        )
+    else:
+        warnings.warn(
+            f"Unrecognized file extension {summary_results_fpath.suffix}. Saving as CSV format."
+        )
+        df_results.to_csv(
+            results_fpath.with_suffix(".csv"),
+            index=False,
+            sep="\t",
+        )
+
+    logging.info("Summary results saved to %s", results_fpath)
 
     return df_results
 
