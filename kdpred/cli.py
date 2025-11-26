@@ -19,6 +19,12 @@ from kdpred.utils import (
 )
 
 
+__all__ = [
+    "setup_logging",
+    "deep_mutational_scanning_pipeline",
+]
+
+
 def setup_logging(verbose: bool = False):
     """Setup logging configuration.
 

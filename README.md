@@ -154,12 +154,12 @@ You can also use KdPred as a Python library. The recommended entry point for the
 ```python
 from pathlib import Path
 
-from kdpred.cli import deep_mutational_scanning_pipeline
+from kdpred.cli import deep_mutational_scanning_pipeline as dms
 
-df_results = deep_mutational_scanning_pipeline(
+df_results = dms(
     protein_seq_fpath=Path("protein.txt"),
     mutation_config_fpath=Path("mutations.txt"),
-    output_dir=Path("results"),
+    output_dir=Path("/full/path/results"),
     protein_name="MyProtein",
     colabfold_cmd="colabfold_batch",  # or full path to colabfold_batch
     job_type="gp_multiple",           # "prodigy", "gp_single", or "gp_multiple"
