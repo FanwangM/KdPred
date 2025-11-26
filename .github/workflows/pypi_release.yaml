@@ -1,0 +1,117 @@
+name: PyPI Release
+
+on:
+  push:
+    tags:
+      # trigger on version tags (e.g., v1.0.0)
+      - "v*.*.*"
+      - "*.*.*"
+      # trigger on pre-release tags (e.g., v1.0.0-alpha.1)
+      - "v*.*.*-*"
+      - "*.*.*-*"
+    release:
+      types: [published]
+    # enables manual triggering of the workflow
+    workflow_dispatch:
+
+env:
+  # package name
+  PYPI_NAME: KdPred
+
+jobs:
+  publish:
+    name: Build and Publish
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+      # os: [ubuntu-latest, macos-latest, windows-latest]
+      os: [ubuntu-latest]
+      python-version: ["3.12"]
+
+    outputs:
+      os: ${{ matrix.os }}
+      python-version: ${{ matrix.python-version }}
+
+    steps:
+      - uses: actions/checkout@v6.0.0
+      - name: Set up Python
+        uses: actions/setup-python@v6.1.0
+        with:
+          python-version: "3.12"
+      - name: Install build backend
+        run: python -m pip install --upgrade pip build setuptools wheel twine
+      # - name: Install dependencies
+      #   run: |
+          # python -m pip install --upgrade
+      - name: Build package
+        run: python -m build
+      - name: Store the distribution packages
+        uses: actions/upload-artifact@v5.0.0
+        with:
+          # Name of the artifact to upload, unique for each OS and Python version
+          name: python-package-distributions
+          path: dist/
+          # Optional parameters for better artifact management
+          overwrite: false
+          include-hidden-files: false
+
+  publish-to-pypi:
+    name: Publish Python distribution to PyPI
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: PyPI-Release
+      url: https://pypi.org/p/${{ env.PYPI_NAME }}
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download all the dists
+        uses: actions/download-artifact@v6.0.0
+        with:
+          name: python-package-distributions
+          path: dist/
+      - name: Publish distribution to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        env:
+          TWINE_USERNAME: "__token__"
+          TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+
+  github-release:
+    name: Sign and Upload Python Distribution to GitHub Release
+    needs:
+      - build
+      - publish-to-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - name: Download all the dists
+        uses: actions/download-artifact@v6.0.0
+        with:
+          name: python-package-distributions
+          path: dist/
+      - name: Sign the dists with Sigstore
+        uses: sigstore/gh-action-sigstore-python@v3.1.0
+        with:
+          inputs: >-
+            ./dist/*.tar.gz
+            ./dist/*.whl
+      - name: Create GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >
+          gh release create
+          '${{ github.ref_name }}'
+          --repo '${{ github.repository }}'
+          --notes ""
+      - name: Upload artifact signatures to GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >
+          gh release upload
+          '${{ github.ref_name }}' dist/**
+          --repo '${{ github.repository }}'
