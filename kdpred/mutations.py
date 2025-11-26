@@ -3,10 +3,9 @@
 import itertools as it
 from copy import deepcopy
 from pathlib import Path
-from typing import List, Dict, Tuple, Optional
+from typing import Dict, List, Optional, Tuple, Union
 
-from kdpred.utils import parse_mutation, get_chain_index, ensure_directory
-from kdpred.utils import STANDARD_AMINO_ACIDS
+from kdpred.utils import STANDARD_AMINO_ACIDS, ensure_directory, get_chain_index, parse_mutation
 
 
 class MutationGenerator:
@@ -27,9 +26,7 @@ class MutationGenerator:
         self.num_chains = len(protein_sequence)
         self.protein_name = protein_name
 
-    def _apply_mutation_to_sequence(
-        self, sequence: str, position: int, mutant: str
-    ) -> str:
+    def _apply_mutation_to_sequence(self, sequence: str, position: int, mutant: str) -> str:
         """Apply a single mutation to a sequence string.
 
         Parameters
@@ -46,7 +43,7 @@ class MutationGenerator:
         str
             Mutated sequence.
         """
-        return sequence[:position - 1] + mutant + sequence[position:]
+        return sequence[: position - 1] + mutant + sequence[position:]
 
     def apply_mutation(self, mutation_string: str) -> List[str]:
         """Apply multiple mutations to create a mutated sequence.
@@ -161,8 +158,7 @@ class MutationGenerator:
 
                 # Find saturation mutations
                 saturation_indices = [
-                    i for i, mut in enumerate(mutations)
-                    if len(mut.split(".")) == 3
+                    i for i, mut in enumerate(mutations) if len(mut.split(".")) == 3
                 ]
 
                 if saturation_indices:
@@ -170,9 +166,7 @@ class MutationGenerator:
                     expanded_sats = []
                     for idx in saturation_indices:
                         expanded_sats.append(
-                            self._expand_single_saturation_mutation(
-                                mutations[idx], residue_list
-                            )
+                            self._expand_single_saturation_mutation(mutations[idx], residue_list)
                         )
 
                     # Generate all combinations
@@ -205,7 +199,7 @@ class MutationGenerator:
         self,
         mutation_name: str,
         mutated_sequences: List[str],
-        output_dir: Path | str,
+        output_dir: Union[Path, str],
     ) -> Path:
         """Generate a FASTA file for mutated sequences.
 
@@ -237,7 +231,7 @@ class MutationGenerator:
 
     def generate_all_fastas(
         self,
-        output_dir: Path | str,
+        output_dir: Union[Path, str],
         mutation_list: List[str],
         residue_list: Optional[List[str]] = None,
     ) -> List[Path]:
@@ -259,9 +253,7 @@ class MutationGenerator:
         """
         # Expand saturation mutations if residue list provided
         if residue_list:
-            expanded_mutations = self.expand_saturation_mutations(
-                mutation_list, residue_list
-            )
+            expanded_mutations = self.expand_saturation_mutations(mutation_list, residue_list)
         else:
             expanded_mutations = mutation_list
 
@@ -276,9 +268,7 @@ class MutationGenerator:
             else:
                 mutation_name = mut_str.replace(",", "_")
 
-            fasta_path = self.generate_fasta(
-                mutation_name, mutated_sequences, output_dir
-            )
+            fasta_path = self.generate_fasta(mutation_name, mutated_sequences, output_dir)
             fasta_paths.append(fasta_path)
 
         return fasta_paths
