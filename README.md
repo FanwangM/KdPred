@@ -127,7 +127,7 @@ Example: `B.H.68.F` means on chain B, replace Histidine (H) at position 68 with 
 #### Custom residue list for saturation
 
 ```bash
-kdtool scan \
+kdtool \
     --protein-seq-fpath /full/path/protein.txt \
     --mutation-config-fpath /full/path/mutations.txt \
     --output-dir /full/path/results/ \
@@ -138,7 +138,7 @@ where "A, C, D, E, F" are the amino acids to use for saturation mutagenesis.
 #### Custom ColabFold/Prodigy settings
 
 ```bash
-kdtool scan \
+kdtool \
     --protein-seq-fpath /full/path/protein.txt \
     --mutation-config-fpath /full/path/mutations.txt \
     --output-dir /full/path/results/ \
