@@ -166,7 +166,7 @@ def deep_mutational_scanning_pipeline(
                     distance_cutoff=distance_cutoff,
                     acc_threshold=acc_threshold,
                 )
-                kd_pred_mean, kd_pred_std = gp_predictor.predict_kd(pdb_fpath=None)
+                kd_pred_mean, kd_pred_std = gp_predictor.predict_kd(pdb_fpath=pdb_fpaths)
                 df_results.loc[idx, "kd_mean_gp_μM"] = kd_pred_mean
                 df_results.loc[idx, "kd_std_gp_μM"] = kd_pred_std
             elif job_type == "gp_single":
@@ -177,7 +177,7 @@ def deep_mutational_scanning_pipeline(
                     distance_cutoff=distance_cutoff,
                     acc_threshold=acc_threshold,
                 )
-                kd_pred_mean, kd_pred_std = gp_predictor.predict_kd(pdb_fpath=None)
+                kd_pred_mean, kd_pred_std = gp_predictor.predict_kd(pdb_fpath=pdb_fpaths)
                 df_results.loc[idx, "kd_mean_gp_μM"] = kd_pred_mean
                 df_results.loc[idx, "kd_std_gp_μM"] = kd_pred_std
             else:

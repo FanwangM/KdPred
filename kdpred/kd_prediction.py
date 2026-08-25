@@ -251,15 +251,15 @@ class GaussianProcessPredictor:
 
     def predict_kd(
         self,
-        pdb_fpath: Optional[Path] = None,
+        pdb_fpath: Optional[Union[Path, List[Path]]] = None,
     ) -> Tuple[Union[float, np.ndarray], Union[float, np.ndarray]]:
         """Predict Kd values for one or many PDBs in a single batch (one mutant type).
 
         Parameters
         ----------
-        pdb_fpath : Optional[Path], optional
-            Path to PDB file or directory containing PDB files. If None, all PDB files in
-            the working directory will be used, by default None.
+        pdb_fpath : Optional[Union[Path, List[Path]]], optional
+            Path to PDB file, list of PDB files, or directory containing PDB files.
+            If None, all PDB files in the working directory will be used, by default None.
 
         Returns
         -------
@@ -278,7 +278,10 @@ class GaussianProcessPredictor:
         # gather all pdb files in the working directory if pdb_fpath is None
         if pdb_fpath is None:
             pdb_paths = sorted(self.wdir.glob("*.pdb"))
-        # when pdb_fpath is provided, check if it's a file or directory
+        # when pdb_fpath is provided as a list of PDB files
+        elif isinstance(pdb_fpath, (list, tuple)):
+            pdb_paths = sorted(Path(p).expanduser().resolve() for p in pdb_fpath)
+        # when pdb_fpath is provided as a file or directory
         else:
             pdb_source = Path(pdb_fpath).expanduser().resolve()
             # if the provided path is a directory, gather all pdb files in it and get the top 1
@@ -359,5 +362,8 @@ class GaussianProcessPredictor:
         feats = self.pca_model.transform(feats)
         # predict Kd using GP model
         kd_pred_mean, kd_pred_std = self.gp_model.predict(X=feats, return_std=True)
+        # GP models return one-element arrays for a single sample; return scalar values
+        kd_pred_mean = float(np.asarray(kd_pred_mean).ravel()[0])
+        kd_pred_std = float(np.asarray(kd_pred_std).ravel()[0])
 
         return kd_pred_mean, kd_pred_std
